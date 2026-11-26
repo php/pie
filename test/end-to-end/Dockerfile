@@ -120,3 +120,10 @@ RUN git clone --depth 1 --branch 1.1.4 https://github.com/awesomized/libmemcache
     && cmake --install /tmp/libmemcached/build
 COPY --from=build_pie_phar /app/pie.phar /usr/local/bin/pie
 RUN pie install -v php-memcached/php-memcached
+
+FROM ubuntu_base AS test_pie_installs_previously_downloaded_extension_without_network
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y php-cli php-dev unzip gcc make autoconf libtool
+COPY --from=build_pie_phar /app/pie.phar /usr/local/bin/pie
+RUN pie download --no-cache -v asgrim/example-pie-extension:2.0.5
+RUN --network=none pie install -v asgrim/example-pie-extension:2.0.5
+RUN php -m | grep -x example_pie_extension
