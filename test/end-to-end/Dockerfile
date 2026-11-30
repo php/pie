@@ -127,3 +127,4 @@ COPY --from=build_pie_phar /app/pie.phar /usr/local/bin/pie
 RUN pie download --no-cache -v asgrim/example-pie-extension:2.0.5
 RUN --network=none pie install -v asgrim/example-pie-extension:2.0.5
 RUN php -m | grep -x example_pie_extension
+RUN pie show | grep -F '(from 🥧 asgrim/example-pie-extension:2.0.5 ✅)'
