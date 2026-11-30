@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Php\PieUnitTest\DependencyResolver;
 
 use Composer\Composer;
+use Composer\Downloader\TransportException;
 use Composer\IO\IOInterface;
 use Composer\IO\NullIO;
 use Composer\Package\CompletePackage;
 use Composer\Package\Link;
 use Composer\Repository\ArrayRepository;
 use Composer\Repository\CompositeRepository;
+use Composer\Repository\InstalledArrayRepository;
 use Composer\Repository\InstalledRepositoryInterface;
 use Composer\Repository\RepositoryFactory;
 use Composer\Repository\RepositoryManager;
@@ -586,5 +588,49 @@ final class ResolveDependencyWithComposerTest extends TestCase
         $package = $resolver->__invoke($this->composer, $targetPlatform, PhpBinaryPathBasedPlatformRepository::forTargetPlatform($targetPlatform, $this->composer), $requestedPackage, true);
 
         self::assertSame('php/bundled', $package->piePackage->name());
+    }
+
+    public function testPreviouslyDownloadedPackageIsResolvedWhenRepositoriesAreUnreachable(): void
+    {
+        $unreachableRepository = new class extends ArrayRepository {
+            /** @inheritDoc */
+            public function loadPackages(array $packageNameMap, array $acceptableStabilities, array $stabilityFlags, array $alreadyLoaded = []): array
+            {
+                throw new TransportException('The "https://repo.packagist.org/packages.json" file could not be downloaded');
+            }
+        };
+
+        $downloadedPackage = new CompletePackage('asgrim/example-pie-extension', '2.0.5.0', '2.0.5');
+        $downloadedPackage->setType(ExtensionType::PhpModule->value);
+        $downloadedPackage->setPhpExt(['extension-name' => 'ext-example_pie_extension']);
+
+        $repoManager = $this->createMock(RepositoryManager::class);
+        $repoManager->method('getRepositories')->willReturn([$unreachableRepository]);
+        $repoManager->method('getLocalRepository')->willReturn(new InstalledArrayRepository([$downloadedPackage]));
+
+        $composer = $this->createMock(Composer::class);
+        $composer->method('getRepositoryManager')->willReturn($repoManager);
+
+        $phpBinaryPath = $this->createMock(PhpBinaryPath::class);
+        $phpBinaryPath->method('version')->willReturn('8.3.0');
+
+        $targetPlatform = new TargetPlatform(
+            OperatingSystem::NonWindows,
+            OperatingSystemFamily::Linux,
+            $phpBinaryPath,
+            Architecture::x86_64,
+            ThreadSafetyMode::ThreadSafe,
+            1,
+            null,
+            null,
+        );
+
+        $package = (new ResolveDependencyWithComposer(
+            $this->createMock(IOInterface::class),
+            $this->createMock(QuieterConsoleIO::class),
+        ))($composer, $targetPlatform, PhpBinaryPathBasedPlatformRepository::forTargetPlatform($targetPlatform, $composer), new RequestedPackageAndVersion('asgrim/example-pie-extension', '2.0.5'), false);
+
+        self::assertSame('asgrim/example-pie-extension', $package->piePackage->name());
+        self::assertSame('2.0.5', $package->piePackage->version());
     }
 }
