@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Php\Pie\DependencyResolver;
 
 use Composer\Composer;
+use Composer\Downloader\TransportException;
 use Composer\Filter\PlatformRequirementFilter\PlatformRequirementFilterFactory;
 use Composer\IO\IOInterface;
 use Composer\Package\CompletePackageInterface;
+use Composer\Package\PackageInterface;
+use Composer\Package\Version\VersionSelector;
 use Composer\Repository\PlatformRepository;
 use Php\Pie\ComposerIntegration\QuieterConsoleIO;
 use Php\Pie\ComposerIntegration\VersionSelectorFactory;
@@ -36,14 +39,28 @@ final class ResolveDependencyWithComposer implements DependencyResolver
         RequestedPackageAndVersion $requestedPackageAndVersion,
         bool $forceInstallPackageVersion,
     ): ResolvedPackageRequest {
-        $versionSelector = VersionSelectorFactory::make($composer, $requestedPackageAndVersion, $platformRepository);
-
-        $package = $versionSelector->findBestCandidate(
+        $findBestCandidate = fn (VersionSelector $versionSelector): PackageInterface|false => $versionSelector->findBestCandidate(
             $requestedPackageAndVersion->package,
             $requestedPackageAndVersion->version,
             platformRequirementFilter: PlatformRequirementFilterFactory::fromBoolOrList($forceInstallPackageVersion),
             io: $this->arrayCollectionIo,
         );
+
+        try {
+            $package = $findBestCandidate(VersionSelectorFactory::make($composer, $requestedPackageAndVersion, $platformRepository));
+        } catch (TransportException $transportException) {
+            $package = $findBestCandidate(VersionSelectorFactory::makeForLocalRepository($composer, $requestedPackageAndVersion, $platformRepository));
+
+            if ($package === false) {
+                throw $transportException;
+            }
+
+            $this->io->writeError(sprintf(
+                '<warning>Could not reach package repositories (%s); using previously downloaded %s</warning>',
+                $transportException->getMessage(),
+                $package->getPrettyName() . ':' . $package->getPrettyVersion(),
+            ));
+        }
 
         if (! $package instanceof CompletePackageInterface) {
             throw UnableToResolveRequirement::fromRequirement($requestedPackageAndVersion, $this->arrayCollectionIo);
