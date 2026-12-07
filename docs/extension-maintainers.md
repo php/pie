@@ -361,6 +361,44 @@ versions supported by the extension, and system libraries.
 Dependencies on a regular PHP package (such as `monolog/monolog`) SHOULD NOT be
 specified in your extension's `require` section.
 
+##### The PHP version constraint
+
+The `php` constraint in your `require` section tells PIE which PHP versions
+your extension supports. It is the only machine-readable signal a user gets
+before the extension is built, so it is worth keeping accurate.
+
+Every PHP minor release changes the internal API. Extensions that use it may
+therefore compile on one PHP version and fail to build on the next. Because of
+this, an extension cannot claim compatibility with all future PHP minor
+versions. The recommended practice is to bound the constraint to the next PHP
+minor version the extension does not support, so that it covers the PHP minor
+versions the extension is actually built and tested against:
+
+```json
+{
+    "require": {
+        "php": ">=8.1,<8.5"
+    }
+}
+```
+
+Here, the extension supports PHP 8.1 to 8.4, and 8.5 is the next minor version
+it has not been verified on.
+
+The upper bound SHOULD be moved only once the extension has been verified on
+the new PHP version, and the constraint SHOULD be updated in the same release
+as any other change that affects compatibility.
+
+> [!NOTE]
+> The constraint is not retroactive. It applies to the release it is published
+> in, and released versions cannot be changed. Tightening the constraint
+> therefore only reaches users with the next release of your extension.
+
+To try your extension on a PHP version that is outside of the constraint, for
+example while preparing support for a new PHP release, use `pie install
+--force`. This ignores the platform requirements and installs the extension
+anyway.
+
 ##### Dependencies on other extensions
 
 Dependencies on other extensions may be defined, for example `ext-json`.
