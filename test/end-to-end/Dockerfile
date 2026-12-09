@@ -3,6 +3,7 @@ FROM alpine:3.24 AS alpine_base
 FROM fedora:44 AS fedora_base
 FROM ubuntu:26.04 AS ubuntu_base
 FROM ubuntu:22.04 AS ubuntu_2204_base
+FROM debian:trixie AS debian_trixie_base
 FROM homebrew/brew:4.6.20 AS homebrew_base
 FROM redhat/ubi9-minimal:9.8 AS ubi9_base
 
@@ -41,6 +42,17 @@ RUN apt-get update && apt-get install -y php unzip libbz2-dev
 COPY --from=build_pie_phar /app/pie.phar /usr/local/bin/pie
 RUN pie install --auto-install-build-tools -v asgrim/example-pie-extension:2.0.5
 RUN pie show
+
+FROM debian_trixie_base AS test_pie_installs_build_tools_for_target_php_version_with_sury
+RUN apt-get update && apt-get install -y lsb-release ca-certificates curl \
+    && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
+    && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
+    && echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list \
+    && apt-get update && apt-get install -y php8.4-cli unzip libbz2-dev
+COPY --from=build_pie_phar /app/pie.phar /usr/local/bin/pie
+RUN pie install --auto-install-build-tools -v asgrim/example-pie-extension:2.0.5
+RUN php -v | grep '^PHP 8\.4\.'
+RUN php8.4 -m | grep -x example_pie_extension
 
 FROM ubuntu_base AS test_pie_runs_with_ext_psr_loaded
 RUN apt-get update && apt-get install -y php-cli php8.5-psr
