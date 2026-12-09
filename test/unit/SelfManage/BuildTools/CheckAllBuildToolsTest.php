@@ -13,10 +13,15 @@ use Php\Pie\Platform\TargetPhp\PhpBinaryPath;
 use Php\Pie\Platform\TargetPlatform;
 use Php\Pie\Platform\ThreadSafetyMode;
 use Php\Pie\SelfManage\BuildTools\BinaryBuildToolFinder;
+use Php\Pie\SelfManage\BuildTools\BuildToolStatus;
 use Php\Pie\SelfManage\BuildTools\CheckAllBuildTools;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use Symfony\Component\Console\Output\OutputInterface;
+
+use function array_filter;
+use function array_values;
 
 #[CoversClass(CheckAllBuildTools::class)]
 final class CheckAllBuildToolsTest extends TestCase
@@ -75,6 +80,38 @@ final class CheckAllBuildToolsTest extends TestCase
         self::assertSame('bloop', $statuses[0]->toolNames);
         self::assertFalse($statuses[0]->found);
         self::assertNull($statuses[0]->packageName);
+    }
+
+    public function testFactoryUsesTargetPhpVersionForPhpizePackageOnApt(): void
+    {
+        $phpBinary = $this->createMock(PhpBinaryPath::class);
+        $phpBinary->method('phpApiVersion')->willReturn('00000000');
+        $phpBinary->method('majorVersion')->willReturn(8);
+        $phpBinary->method('minorVersion')->willReturn(4);
+        (new ReflectionProperty(PhpBinaryPath::class, 'phpBinaryPath'))->setValue($phpBinary, '/path/to/php');
+
+        $statuses = CheckAllBuildTools::buildToolsFactory()->statuses(
+            new TargetPlatform(
+                OperatingSystem::NonWindows,
+                OperatingSystemFamily::Linux,
+                $phpBinary,
+                Architecture::x86_64,
+                ThreadSafetyMode::NonThreadSafe,
+                1,
+                null,
+                null,
+            ),
+            PackageManager::Apt,
+        );
+
+        $phpizeStatuses = array_values(array_filter(
+            $statuses,
+            static fn (BuildToolStatus $status): bool => $status->toolNames === 'phpize',
+        ));
+
+        self::assertCount(1, $phpizeStatuses);
+        self::assertFalse($phpizeStatuses[0]->found);
+        self::assertSame('php8.4-dev', $phpizeStatuses[0]->packageName);
     }
 
     public function testCheckDoesNothingWhenAllBuildToolsAreFound(): void
