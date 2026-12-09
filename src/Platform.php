@@ -11,8 +11,10 @@ use RuntimeException;
 use Safe\Exceptions\FilesystemException;
 
 use function array_keys;
+use function constant;
 use function defined;
 use function implode;
+use function is_string;
 use function md5;
 use function rtrim;
 use function Safe\fopen;
@@ -21,7 +23,6 @@ use function strpos;
 use function strtr;
 
 use const DIRECTORY_SEPARATOR;
-use const PHP_BUILD_PROVIDER;
 use const PHP_SAPI;
 use const STDIN;
 
@@ -136,6 +137,16 @@ class Platform
 
     public static function isRunningStaticPhp(): bool
     {
-        return PHP_SAPI === 'micro' || (defined('PHP_BUILD_PROVIDER') && str_contains(PHP_BUILD_PROVIDER, 'static-php-cli'));
+        if (PHP_SAPI === 'micro') {
+            return true;
+        }
+
+        if (! defined('PHP_BUILD_PROVIDER')) {
+            return false;
+        }
+
+        $buildProvider = constant('PHP_BUILD_PROVIDER');
+
+        return is_string($buildProvider) && str_contains($buildProvider, 'static-php-cli');
     }
 }
