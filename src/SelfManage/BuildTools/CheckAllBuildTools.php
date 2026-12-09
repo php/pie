@@ -98,7 +98,7 @@ class CheckAllBuildTools
             ),
             new PhpizeBuildToolFinder(
                 [
-                    PackageManager::Apt->value => 'php-dev',
+                    PackageManager::Apt->value => 'php{major}.{minor}-dev',
                     PackageManager::Apk->value => 'php{major}{minor}-dev',
                     PackageManager::Dnf->value => '{php-config-path}',
                     PackageManager::Microdnf->value => '{php-config-path}',
