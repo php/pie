@@ -11,6 +11,7 @@ use Composer\IO\IOInterface;
 use Composer\Package\CompleteAliasPackage;
 use Composer\Package\CompletePackageInterface;
 use Composer\Package\Version\VersionSelector;
+use Composer\Repository\InstalledRepositoryInterface;
 use Composer\Repository\RepositorySet;
 use Php\Pie\DependencyResolver\Package;
 use Php\Pie\DependencyResolver\ResolvedPackageRequest;
@@ -19,11 +20,13 @@ use Php\Pie\Platform;
 use Php\Pie\Platform\TargetPlatform;
 use Php\Pie\Util\Emoji;
 use Psr\Container\ContainerInterface;
+use Webmozart\Assert\Assert;
 
 use function array_map;
 use function array_values;
 use function assert;
 use function file_exists;
+use function is_dir;
 use function sprintf;
 
 /** @internal This is not public API for PIE, so should not be depended upon unless you accept the risk of BC breaks */
@@ -33,6 +36,7 @@ class ComposerIntegrationHandler
         private readonly ContainerInterface $container,
         private readonly QuieterConsoleIO $arrayCollectionIo,
         private readonly VendorCleanup $vendorCleanup,
+        private readonly InstallAndBuildProcess $installAndBuildProcess,
     ) {
     }
 
@@ -96,7 +100,19 @@ class ComposerIntegrationHandler
         }
 
         $localRepository = $composer->getRepositoryManager()->getLocalRepository();
-        $extensionPath   = null;
+
+        $previouslyDownloadedPackages = $this->previouslyDownloadedPackages($resolvedRequestedPackages, $composer);
+        if ($previouslyDownloadedPackages !== []) {
+            $this->buildAndInstallPreviouslyDownloadedPackages($previouslyDownloadedPackages, $composer);
+
+            if ($runCleanup) {
+                ($this->vendorCleanup)($composer);
+            }
+
+            return;
+        }
+
+        $extensionPath = null;
 
         foreach ($localRepository->getPackages() as $localRepoPackage) {
             $extName = ExtensionName::determineFromComposerPackage($localRepoPackage);
@@ -236,6 +252,54 @@ class ComposerIntegrationHandler
         }
 
         ($this->vendorCleanup)($composer);
+    }
+
+    /**
+     * @param list<ResolvedPackageRequest> $resolvedRequestedPackages
+     *
+     * @return list<CompletePackageInterface>
+     */
+    private function previouslyDownloadedPackages(array $resolvedRequestedPackages, Composer $composer): array
+    {
+        $localRepository     = $composer->getRepositoryManager()->getLocalRepository();
+        $installationManager = $composer->getInstallationManager();
+        $packages            = [];
+
+        foreach ($resolvedRequestedPackages as $resolvedRequestedPackage) {
+            $resolvedComposerPackage = $resolvedRequestedPackage->piePackage->composerPackage();
+            if (! $resolvedComposerPackage->getRepository() instanceof InstalledRepositoryInterface) {
+                return [];
+            }
+
+            $localPackage = $localRepository->findPackage($resolvedComposerPackage->getName(), $resolvedComposerPackage->getVersion());
+            if (! $localPackage instanceof CompletePackageInterface || ! is_dir((string) $installationManager->getInstallPath($localPackage))) {
+                return [];
+            }
+
+            $packages[] = $localPackage;
+        }
+
+        return $packages;
+    }
+
+    /** @param list<CompletePackageInterface> $previouslyDownloadedPackages */
+    private function buildAndInstallPreviouslyDownloadedPackages(array $previouslyDownloadedPackages, Composer $composer): void
+    {
+        $composerRequest = $composer->getConfig()->get('__PIE_REQUEST__');
+        Assert::isInstanceOf($composerRequest, PieComposerRequest::class);
+
+        $installationManager = $composer->getInstallationManager();
+
+        foreach ($previouslyDownloadedPackages as $previouslyDownloadedPackage) {
+            ($this->installAndBuildProcess)(
+                $composer,
+                $composerRequest,
+                $previouslyDownloadedPackage,
+                (string) $installationManager->getInstallPath($previouslyDownloadedPackage),
+            );
+        }
+
+        $composer->getRepositoryManager()->getLocalRepository()->write(false, $installationManager);
     }
 
     /** @param list<ResolvedPackageRequest> $resolvedPackagesToRemove */

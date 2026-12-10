@@ -37,4 +37,15 @@ final class VersionSelectorFactory
             $platformRepository,
         );
     }
+
+    public static function makeForLocalRepository(
+        Composer $composer,
+        RequestedPackageAndVersion $requestedPackageAndVersion,
+        PlatformRepository $platformRepository,
+    ): VersionSelector {
+        $repositorySet = new RepositorySet(DetermineMinimumStability::fromRequestedVersion($requestedPackageAndVersion));
+        $repositorySet->addRepository($composer->getRepositoryManager()->getLocalRepository());
+
+        return new VersionSelector($repositorySet, $platformRepository);
+    }
 }
