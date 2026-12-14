@@ -16,6 +16,7 @@ use Php\Pie\DependencyResolver\BundledPhpExtensionRefusal;
 use Php\Pie\DependencyResolver\DependencyInstaller\PrescanSystemDependencies;
 use Php\Pie\DependencyResolver\DependencyResolver;
 use Php\Pie\DependencyResolver\InvalidPackageName;
+use Php\Pie\DependencyResolver\PackageNotPreviouslyDownloaded;
 use Php\Pie\DependencyResolver\ResolvedPackageRequest;
 use Php\Pie\DependencyResolver\UnableToResolveRequirement;
 use Php\Pie\Installing\InstallForPhpProject\FindMatchingPackages;
@@ -56,6 +57,7 @@ final class InstallCommand extends Command
         parent::configure();
 
         CommandHelper::configureDownloadBuildInstallOptions($this);
+        CommandHelper::configureNoDownloadOption($this);
 
         $this->addOption(
             self::OPTION_FROM_LOCK,
@@ -176,6 +178,7 @@ final class InstallCommand extends Command
                     $platformRepository,
                     $requestedNamesAndVersions,
                     $forceInstallPackageVersion,
+                    CommandHelper::noDownload($input),
                 );
             }
         } catch (UnableToResolveRequirement $unableToResolveRequirement) {
@@ -186,6 +189,10 @@ final class InstallCommand extends Command
                 $targetPlatform,
                 $this->container,
             );
+        } catch (PackageNotPreviouslyDownloaded $packageNotPreviouslyDownloaded) {
+            $this->io->writeError('<error>' . $packageNotPreviouslyDownloaded->getMessage() . '</error>');
+
+            return self::FAILURE;
         } catch (BundledPhpExtensionRefusal $bundledPhpExtensionRefusal) {
             $this->io->writeError('');
             $this->io->writeError('<comment>' . $bundledPhpExtensionRefusal->getMessage() . '</comment>');

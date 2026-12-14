@@ -38,6 +38,7 @@ final class ResolveDependencyWithComposer implements DependencyResolver
         PlatformRepository $platformRepository,
         RequestedPackageAndVersion $requestedPackageAndVersion,
         bool $forceInstallPackageVersion,
+        bool $onlyPreviouslyDownloaded = false,
     ): ResolvedPackageRequest {
         $findBestCandidate = fn (VersionSelector $versionSelector): PackageInterface|false => $versionSelector->findBestCandidate(
             $requestedPackageAndVersion->package,
@@ -47,7 +48,11 @@ final class ResolveDependencyWithComposer implements DependencyResolver
         );
 
         try {
-            $package = $findBestCandidate(VersionSelectorFactory::make($composer, $requestedPackageAndVersion, $platformRepository));
+            $package = $findBestCandidate(
+                $onlyPreviouslyDownloaded
+                    ? VersionSelectorFactory::makeForLocalRepository($composer, $requestedPackageAndVersion, $platformRepository)
+                    : VersionSelectorFactory::make($composer, $requestedPackageAndVersion, $platformRepository),
+            );
         } catch (TransportException $transportException) {
             $package = $findBestCandidate(VersionSelectorFactory::makeForLocalRepository($composer, $requestedPackageAndVersion, $platformRepository));
 
@@ -60,6 +65,10 @@ final class ResolveDependencyWithComposer implements DependencyResolver
                 $transportException->getMessage(),
                 $package->getPrettyName() . ':' . $package->getPrettyVersion(),
             ));
+        }
+
+        if (! $package instanceof CompletePackageInterface && $onlyPreviouslyDownloaded) {
+            throw PackageNotPreviouslyDownloaded::forRequest($requestedPackageAndVersion);
         }
 
         if (! $package instanceof CompletePackageInterface) {

@@ -86,6 +86,7 @@ final class CommandHelper
     private const OPTION_FORCE                                = 'force';
     private const OPTION_SUPPRESS_DOWNLOAD_URL_METHOD         = 'suppress-download-url-method';
     private const OPTION_NO_CACHE                             = 'no-cache';
+    private const OPTION_NO_DOWNLOAD                          = 'no-download';
     private const OPTION_WITH_LIBDIR                          = 'with-libdir';
     private const OPTION_AUTO_INSTALL_BUILD_TOOLS             = 'auto-install-build-tools';
     private const OPTION_SUPPRESS_BUILD_TOOLS_CHECK           = 'no-build-tools-check';
@@ -368,6 +369,21 @@ final class CommandHelper
         return $input->hasOption(self::OPTION_NO_DEV) && $input->getOption(self::OPTION_NO_DEV);
     }
 
+    public static function configureNoDownloadOption(Command $command): void
+    {
+        $command->addOption(
+            self::OPTION_NO_DOWNLOAD,
+            null,
+            InputOption::VALUE_NONE,
+            'Do not download anything; use only what was previously fetched with the download command.',
+        );
+    }
+
+    public static function noDownload(InputInterface $input): bool
+    {
+        return $input->hasOption(self::OPTION_NO_DOWNLOAD) && $input->getOption(self::OPTION_NO_DOWNLOAD);
+    }
+
     public static function suppressDownloadUrlMethodsByDefault(Command $command, DownloadUrlMethod ...$downloadUrlMethods): void
     {
         $command
@@ -497,15 +513,17 @@ final class CommandHelper
         PlatformRepository $platformRepository,
         array $requestedNamesAndVersions,
         bool $forceInstallPackageVersion,
+        bool $onlyPreviouslyDownloaded = false,
     ): array {
         return array_map(
-            static function (RequestedPackageAndVersion $requestedNameAndVersion) use ($dependencyResolver, $io, $composer, $targetPlatform, $platformRepository, $forceInstallPackageVersion): ResolvedPackageRequest {
+            static function (RequestedPackageAndVersion $requestedNameAndVersion) use ($dependencyResolver, $io, $composer, $targetPlatform, $platformRepository, $forceInstallPackageVersion, $onlyPreviouslyDownloaded): ResolvedPackageRequest {
                 $resolvedPackage = $dependencyResolver(
                     $composer,
                     $targetPlatform,
                     $platformRepository,
                     $requestedNameAndVersion,
                     $forceInstallPackageVersion,
+                    $onlyPreviouslyDownloaded,
                 );
 
                 $io->write(sprintf(
