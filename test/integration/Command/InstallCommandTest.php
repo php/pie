@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Php\PieIntegrationTest\Command;
 
 use Composer\Util\Platform;
+use Php\Pie\Command\DownloadCommand;
 use Php\Pie\Command\InstallCommand;
 use Php\Pie\Container;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -21,7 +22,13 @@ use function array_unshift;
 use function file_exists;
 use function is_executable;
 use function is_writable;
+use function Safe\file_get_contents;
+use function Safe\file_put_contents;
 use function Safe\preg_match;
+use function str_replace;
+use function trim;
+
+use const PHP_BINARY;
 
 #[CoversClass(InstallCommand::class)]
 class InstallCommandTest extends IsolatedWorkingDirectoryTestCase
@@ -136,5 +143,57 @@ class InstallCommandTest extends IsolatedWorkingDirectoryTestCase
 
         self::assertStringContainsString('Copied DLL to: ', $outputString);
         self::assertStringNotContainsString('You must now add "extension=example_pie_extension" to your php.ini', $outputString);
+    }
+
+    public function testInstallCommandWithNoDownloadInstallsFromPreviouslyDownloadedSource(): void
+    {
+        if (Platform::isWindows()) {
+            self::markTestSkipped('Windows uses pre-packaged binaries rather than building from the downloaded source');
+        }
+
+        $downloadCommandTester = new CommandTester(Container::testFactory()->get(DownloadCommand::class));
+        $downloadCommandTester->execute([
+            'requested-package-and-version' => [self::TEST_PACKAGE . ':2.0.5'],
+            '--no-cache' => true,
+        ]);
+        $downloadCommandTester->assertCommandIsSuccessful();
+        if (! preg_match('/Extracted .* source to: (.+)$/m', $downloadCommandTester->getDisplay(), $extractedMatches)) {
+            self::fail('Could not find the extracted source path in the download output');
+        }
+
+        $headerFile = trim($extractedMatches[1]) . '/php_example_pie_extension.h';
+        file_put_contents($headerFile, str_replace('"2.0.5"', '"2.0.5-patched"', file_get_contents($headerFile)));
+
+        $this->commandTester->execute([
+            'requested-package-and-version' => [self::TEST_PACKAGE . ':2.0.5'],
+            '--no-download' => true,
+            '--skip-enable-extension' => true,
+        ]);
+
+        $this->commandTester->assertCommandIsSuccessful();
+        if (! preg_match('/^Install complete: (.+)$/m', $this->commandTester->getDisplay(), $installedMatches)) {
+            self::fail('Could not find the installed extension path in the install output');
+        }
+
+        $this->lastInstalledBinary = trim($installedMatches[1]);
+
+        $phpProcess = new Process([PHP_BINARY, '-n', '-d', 'extension=' . $this->lastInstalledBinary, '-r', 'echo phpversion("example_pie_extension");']);
+        $phpProcess->mustRun();
+        self::assertSame('2.0.5-patched', $phpProcess->getOutput());
+    }
+
+    public function testInstallCommandWithNoDownloadFailsClearlyWhenNothingWasDownloaded(): void
+    {
+        $this->commandTester->execute([
+            'requested-package-and-version' => [self::TEST_PACKAGE . ':2.0.5'],
+            '--no-download' => true,
+            '--skip-enable-extension' => true,
+        ]);
+
+        self::assertNotSame(0, $this->commandTester->getStatusCode());
+        self::assertStringContainsString(
+            self::TEST_PACKAGE . ':2.0.5 has not been downloaded; run "pie download ' . self::TEST_PACKAGE . ':2.0.5" first',
+            $this->commandTester->getDisplay(),
+        );
     }
 }
