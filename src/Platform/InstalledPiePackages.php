@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Php\Pie\Platform;
 
 use Composer\Composer;
+use Composer\Package\AliasPackage;
 use Composer\Package\BasePackage;
 use Composer\Package\CompletePackageInterface;
 use InvalidArgumentException;
@@ -34,6 +35,10 @@ class InstalledPiePackages
                     ->getLocalRepository()
                     ->getPackages(),
                 static function (BasePackage $basePackage): bool {
+                    if ($basePackage instanceof AliasPackage) {
+                        return false;
+                    }
+
                     try {
                         ExtensionName::determineFromComposerPackage($basePackage);
                     } catch (InvalidArgumentException) {
