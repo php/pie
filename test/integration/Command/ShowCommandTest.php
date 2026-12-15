@@ -22,6 +22,7 @@ use function getenv;
 use function phpversion;
 use function Safe\putenv;
 use function str_contains;
+use function substr_count;
 use function sys_get_temp_dir;
 
 use const DIRECTORY_SEPARATOR;
@@ -270,5 +271,36 @@ final class ShowCommandTest extends TestCase
             '%Aexample_pie_extension:%S (from %S asgrim/example-pie-extension:2.0.2 %S- installed but does not exist in pie.json)%A',
             $outputString,
         );
+    }
+
+    public function testExecuteShowsDevVersionOnlyOnce(): void
+    {
+        try {
+            $phpConfig = Process::run(['which', 'php-config']);
+            Assert::stringNotEmpty($phpConfig);
+        } catch (ProcessFailedException | InvalidArgumentException) {
+            self::markTestSkipped('This test can only run on systems with php-config');
+        }
+
+        $installCommand = new CommandTester(Container::testFactory()->get(InstallCommand::class));
+        $installCommand->execute([
+            'requested-package-and-version' => [self::TEST_PACKAGE . ':dev-main'],
+            '--with-php-config' => $phpConfig,
+        ]);
+        $installCommand->assertCommandIsSuccessful();
+
+        $outputString = $installCommand->getDisplay();
+
+        if (str_contains($outputString, 'NOT been automatically')) {
+            self::markTestSkipped('PIE couldn\'t automatically enable the extension');
+        }
+
+        $this->commandTester->execute(['--with-php-config' => $phpConfig]);
+        $this->commandTester->assertCommandIsSuccessful();
+
+        $outputString = $this->commandTester->getDisplay();
+
+        self::assertStringContainsString('asgrim/example-pie-extension:dev-main', $outputString);
+        self::assertSame(1, substr_count($outputString, 'example_pie_extension:'), $outputString);
     }
 }
