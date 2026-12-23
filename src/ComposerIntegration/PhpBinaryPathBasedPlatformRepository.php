@@ -74,6 +74,7 @@ class PhpBinaryPathBasedPlatformRepository extends PlatformRepository
         'event' => 'libevent',
         'openssl' => 'openssl',
         'ssh2' => 'libssh2',
+        'vips' => 'vips',
     ];
 
     private VersionParser $versionParser;
