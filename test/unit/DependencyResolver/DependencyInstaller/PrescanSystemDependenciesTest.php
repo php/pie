@@ -473,6 +473,11 @@ final class PrescanSystemDependenciesTest extends TestCase
             'ssh2 with dnf' => ['ssh2', PackageManager::Dnf, 'pkgconfig(libssh2)'],
             'ssh2 with microdnf' => ['ssh2', PackageManager::Microdnf, 'pkgconfig(libssh2)'],
             'ssh2 with yum' => ['ssh2', PackageManager::Yum, 'pkgconfig(libssh2)'],
+            'vips with apt' => ['vips', PackageManager::Apt, 'libvips-dev'],
+            'vips with apk' => ['vips', PackageManager::Apk, 'vips-dev'],
+            'vips with dnf' => ['vips', PackageManager::Dnf, 'pkgconfig(vips)'],
+            'vips with microdnf' => ['vips', PackageManager::Microdnf, 'pkgconfig(vips)'],
+            'vips with yum' => ['vips', PackageManager::Yum, 'pkgconfig(vips)'],
         ];
     }
 

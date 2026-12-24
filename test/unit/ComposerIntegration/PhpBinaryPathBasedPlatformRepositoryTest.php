@@ -231,6 +231,7 @@ final class PhpBinaryPathBasedPlatformRepositoryTest extends TestCase
             'event' => ['event', 'libevent', '2.1.12-stable'],
             'openssl' => ['openssl', 'openssl', '3.0.13'],
             'ssh2' => ['ssh2', 'libssh2', '1.11.0'],
+            'vips' => ['vips', 'vips', '8.16.1'],
         ];
     }
 
@@ -301,6 +302,7 @@ final class PhpBinaryPathBasedPlatformRepositoryTest extends TestCase
                 ['event', 'libevent'],
                 ['openssl', 'openssl'],
                 ['ssh2', 'libssh2'],
+                ['vips', 'vips'],
             ],
             static function (array $pkg): bool {
                 try {

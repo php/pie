@@ -153,6 +153,13 @@ class SystemDependenciesDefinition
                 PackageManager::Microdnf->value => 'pkgconfig(libssh2)',
                 PackageManager::Yum->value => 'pkgconfig(libssh2)',
             ],
+            'vips' => [
+                PackageManager::Apt->value => 'libvips-dev',
+                PackageManager::Apk->value => 'vips-dev',
+                PackageManager::Dnf->value => 'pkgconfig(vips)',
+                PackageManager::Microdnf->value => 'pkgconfig(vips)',
+                PackageManager::Yum->value => 'pkgconfig(vips)',
+            ],
         ]);
     }
 }
