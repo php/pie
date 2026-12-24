@@ -441,6 +441,29 @@ You can list the repositories for the target PHP installation with:
 
 * `pie repository:list [--with-php-config=...]`
 
+### Building/Installing offline (from PIE 1.7+)
+
+If you have an airgapped environment, or a similar requirement where the
+download step was done previously, it is sometimes possible to build offline:
+
+For example, if you have downloaded an extension with `pie download foo/bar`
+with an active connection, you may be able to subsequently build or install
+this offline with `pie install foo/bar`; when PIE fails to connect to download
+the asset, it will fall back to using the existing download instead of
+removing it first (as is the default behaviour). You can also force this
+behaviour with `--no-download` option, e.g. `pie install --no-download foo/bar`.
+If the source has not been downloaded already, PIE will fail and tell you to
+run `pie download` first. This does not apply to pre-built binary extensions.
+
+> [!NOTE]
+> Downloads are kept separately for each target PHP installation, so you must
+> run `pie download` against the same PHP installation you will later build or
+> install for, for example using the same `--with-php-config` option.
+
+> [!NOTE]
+> There may be some instances where an extension will not compile offline, for
+> example if the build script requires connectivity.
+
 ## Check and install missing extensions for your project
 
 You can use `pie install` when in a PHP project working directory to check the
