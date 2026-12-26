@@ -20,6 +20,7 @@ class SystemDependenciesDefinition
     public static function default(): self
     {
         return new self([
+            'ortools' => [PackageManager::Brew->value => 'or-tools'],
             'sodium' => [
                 PackageManager::Apt->value => 'libsodium-dev',
                 PackageManager::Apk->value => 'libsodium-dev',
