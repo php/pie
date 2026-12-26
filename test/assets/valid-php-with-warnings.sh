@@ -14,3 +14,6 @@ echo "8";
 echo "3";
 echo "1";
 echo "8.3.1";
+echo "Linux";
+echo "x86_64";
+echo "4";

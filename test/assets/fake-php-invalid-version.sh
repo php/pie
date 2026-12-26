@@ -3,11 +3,14 @@
 ARGS="$*"
 
 case "$ARGS" in
-    "-n -r echo PHP_MAJOR_VERSION . \"\\n\" . PHP_MINOR_VERSION . \"\\n\" . PHP_RELEASE_VERSION . \"\\n\" . PHP_VERSION;")
+    "-n -r "*PHP_MAJOR_VERSION*)
       echo "5";
       echo "6";
       echo "40";
       echo "5.6.40-90+ubuntu24.04.1+deb.sury.org+1";
+      echo "Linux";
+      echo "x86_64";
+      echo "8";
       exit 0
       ;;
     *)

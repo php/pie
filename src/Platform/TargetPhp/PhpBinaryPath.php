@@ -18,12 +18,10 @@ use Safe\Exceptions\FilesystemException;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Webmozart\Assert\Assert;
 
-use function array_combine;
 use function array_filter;
 use function array_key_exists;
 use function array_keys;
 use function array_map;
-use function array_values;
 use function assert;
 use function count;
 use function ctype_digit;
@@ -57,6 +55,7 @@ class PhpBinaryPath
      * @param non-empty-string      $phpBinaryPath
      * @param non-empty-string|null $phpConfigPath
      * @param non-empty-string      $versionWithExtra
+     * @param non-empty-string      $machine
      */
     private function __construct(
         public readonly string $phpBinaryPath,
@@ -65,6 +64,9 @@ class PhpBinaryPath
         private readonly int $minorVersion,
         private readonly int $releaseVersion,
         private readonly string $versionWithExtra,
+        private readonly OperatingSystemFamily $osFamily,
+        private readonly string $machine,
+        private readonly int $intSize,
     ) {
     }
 
@@ -82,26 +84,46 @@ class PhpBinaryPath
             throw Exception\InvalidPhpBinaryPath::fromNonExecutablePhpBinary($phpBinaryPath);
         }
 
-        // This is somewhat of a rudimentary check that the target PHP really is a PHP instance; not sure why you
-        // WOULDN'T want to use a real PHP, but this should stop obvious hiccups at least (rather than for security)
-        $versionDetails = array_values(array_filter(
-            array_map(
-                'trim',
-                explode("\n", self::cleanWarningAndDeprecationsFromOutput(Process::run([
-                    $phpBinaryPath,
-                    '-n',
-                    '-r',
-                    'echo PHP_MAJOR_VERSION . "\n" . PHP_MINOR_VERSION . "\n" . PHP_RELEASE_VERSION . "\n" . PHP_VERSION;',
-                ]))),
-            ),
-            static fn (string $line): bool => $line !== '',
-        ));
+        // Read all INI-independent details in one process. PHP_OS_FAMILY was added in PHP 7.2.
+        $output  = Process::run([
+            $phpBinaryPath,
+            '-n',
+            '-r',
+            <<<'PHP'
+            if (defined('PHP_OS_FAMILY')) {
+                $family = PHP_OS_FAMILY;
+            } elseif ('\\' === DIRECTORY_SEPARATOR) {
+                $family = 'Windows';
+            } elseif (in_array(PHP_OS, array('DragonFly', 'FreeBSD', 'NetBSD', 'OpenBSD'), true)) {
+                $family = 'BSD';
+            } elseif (PHP_OS === 'SunOS') {
+                $family = 'Solaris';
+            } else {
+                $family = in_array(PHP_OS, array('Darwin', 'Linux'), true) ? PHP_OS : 'Unknown';
+            }
 
+            echo PHP_MAJOR_VERSION, "\n", PHP_MINOR_VERSION, "\n", PHP_RELEASE_VERSION, "\n", PHP_VERSION, "\n",
+                $family, "\n", php_uname('m'), "\n", PHP_INT_SIZE;
+            PHP,
+        ]);
+        $details = [];
+        foreach (explode("\n", self::cleanWarningAndDeprecationsFromOutput($output)) as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+
+            $details[] = $line;
+        }
+
+        $family = OperatingSystemFamily::tryFrom(strtolower($details[4] ?? ''));
         if (
-            count($versionDetails) !== 4
-            || ! ctype_digit($versionDetails[0])
-            || ! ctype_digit($versionDetails[1])
-            || ! ctype_digit($versionDetails[2])
+            count($details) !== 7
+            || ! ctype_digit($details[0])
+            || ! ctype_digit($details[1])
+            || ! ctype_digit($details[2])
+            || $family === null
+            || ! in_array($details[6], ['4', '8'], true)
         ) {
             throw Exception\InvalidPhpBinaryPath::fromInvalidPhpBinary($phpBinaryPath);
         }
@@ -109,10 +131,13 @@ class PhpBinaryPath
         return new self(
             $phpBinaryPath,
             $phpConfigPath,
-            (int) $versionDetails[0],
-            (int) $versionDetails[1],
-            (int) $versionDetails[2],
-            $versionDetails[3],
+            (int) $details[0],
+            (int) $details[1],
+            (int) $details[2],
+            $details[3],
+            $family,
+            $details[5],
+            (int) $details[6],
         );
     }
 
@@ -327,91 +352,30 @@ class PhpBinaryPath
             $this->phpBinaryPath,
             '-r',
             <<<'PHP'
-$exts = get_loaded_extensions();
-$extVersions = array_map(
-    static function ($extension) {
-        $extVersion = phpversion($extension);
-        if ($extVersion === false) {
-            return '0';
-        }
-        return $extVersion;
-    },
-    $exts
-);
-echo implode("\n", array_map(
-    static function ($k, $v) {
-        return sprintf('%s:%s', $k, $v);
-    },
-    $exts,
-    $extVersions
-));
-PHP,
+            foreach (get_loaded_extensions() as $name) {
+                $version = phpversion($name);
+                echo $name, ':', $version === false ? '0' : $version, "\n";
+            }
+            PHP,
         ]));
 
-        $pairs = array_map(
-            static fn (string $row) => explode(':', $row),
-            explode("\n", $extVersionsList),
-        );
+        $versions = [];
+        foreach (explode("\n", $extVersionsList) as $row) {
+            [$name, $version] = explode(':', $row, 2);
+            $versions[$name]  = $version;
+        }
 
-        return array_combine(
-            array_map(static fn (array $row) => $row[0], $pairs),
-            array_map(static fn (array $row) => $row[1], $pairs),
-        );
+        return $versions;
     }
 
     public function operatingSystem(): OperatingSystem
     {
-        $winOrNot = self::cleanWarningAndDeprecationsFromOutput(Process::run([
-            $this->phpBinaryPath,
-            '-n',
-            '-r',
-            'echo \\defined(\'PHP_WINDOWS_VERSION_BUILD\') ? \'win\' : \'not\';',
-        ]));
-        Assert::stringNotEmpty($winOrNot, 'Could not determine PHP version');
-
-        return $winOrNot === 'win' ? OperatingSystem::Windows : OperatingSystem::NonWindows;
+        return $this->osFamily === OperatingSystemFamily::Windows ? OperatingSystem::Windows : OperatingSystem::NonWindows;
     }
 
     public function operatingSystemFamily(): OperatingSystemFamily
     {
-        /** @link https://github.com/sebastianbergmann/environment/commit/eb6dd721cfaca04c27ac61c7201493a8f62f7f1d */
-        $osFamily = OperatingSystemFamily::tryFrom(strtolower(trim(
-            self::cleanWarningAndDeprecationsFromOutput(Process::run([
-                $this->phpBinaryPath,
-                '-n',
-                '-r',
-                <<<'PHP'
-                if (defined('PHP_OS_FAMILY')) {
-                    echo PHP_OS_FAMILY;
-                } elseif ('\\' === DIRECTORY_SEPARATOR) {
-                    echo 'Windows';
-                } else {
-                    switch(PHP_OS) {
-                        case 'Darwin':
-                            echo 'Darwin';
-                            break;
-                        case 'DragonFly':
-                        case 'FreeBSD':
-                        case 'NetBSD':
-                        case 'OpenBSD':
-                            echo 'BSD';
-                            break;
-                        case 'Linux':
-                            echo 'Linux';
-                            break;
-                        case 'SunOS':
-                            echo 'Solaris';
-                            break;
-                        default:
-                            echo 'Unknown';
-                    }
-                }
-                PHP,
-            ])),
-        )));
-        Assert::notNull($osFamily, 'Could not determine operating system family');
-
-        return $osFamily;
+        return $this->osFamily;
     }
 
     /** @return non-empty-string */
@@ -458,15 +422,7 @@ PHP,
             return Architecture::parseArchitecture($m[2]);
         }
 
-        $phpMachineType = self::cleanWarningAndDeprecationsFromOutput(Process::run([
-            $this->phpBinaryPath,
-            '-n',
-            '-r',
-            'echo php_uname("m");',
-        ]));
-        Assert::stringNotEmpty($phpMachineType, 'Could not determine PHP machine type');
-
-        $unameArchitecture = Architecture::parseArchitecture($phpMachineType);
+        $unameArchitecture = Architecture::parseArchitecture($this->machine);
 
         // If we're not on ARM, a more reliable way of determining 32-bit/64-bit is to use PHP_INT_SIZE
         if ($unameArchitecture !== Architecture::arm64) {
@@ -478,16 +434,7 @@ PHP,
 
     public function phpIntSize(): int
     {
-        $phpIntSize = self::cleanWarningAndDeprecationsFromOutput(Process::run([
-            $this->phpBinaryPath,
-            '-n',
-            '-r',
-            'echo PHP_INT_SIZE;',
-        ]));
-        Assert::stringNotEmpty($phpIntSize, 'Could not fetch PHP_INT_SIZE');
-        Assert::same($phpIntSize, (string) (int) $phpIntSize, 'PHP_INT_SIZE was not an integer processed %2$s from %s');
-
-        return (int) $phpIntSize;
+        return $this->intSize;
     }
 
     /** @return non-empty-string */
@@ -547,6 +494,9 @@ PHP,
             $this->minorVersion,
             $this->releaseVersion,
             $this->versionWithExtra,
+            $this->osFamily,
+            $this->machine,
+            $this->intSize,
         );
     }
 
