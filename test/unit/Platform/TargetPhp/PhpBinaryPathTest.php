@@ -72,6 +72,27 @@ final class PhpBinaryPathTest extends TestCase
     private const PHP_RECORDING_ARGUMENTS         = __DIR__ . '/../../../assets/php-recording-arguments.sh';
     private const PHP_WITH_WARNINGS_AROUND_OUTPUT = __DIR__ . '/../../../assets/php-with-warnings-around-output.sh';
 
+    private static function initialiseBinary(
+        PhpBinaryPath $phpBinary,
+        string $path,
+        string|null $config = null,
+        string $machine = 'x86_64',
+        int $intSize = PHP_INT_SIZE,
+    ): void {
+        (new ReflectionMethod($phpBinary, '__construct'))->invoke(
+            $phpBinary,
+            $path,
+            $config,
+            PHP_MAJOR_VERSION,
+            PHP_MINOR_VERSION,
+            PHP_RELEASE_VERSION,
+            PHP_VERSION,
+            OperatingSystemFamily::from(strtolower(PHP_OS_FAMILY)),
+            $machine,
+            $intSize,
+        );
+    }
+
     public function testNonExistentPhpBinaryIsRejected(): void
     {
         $this->expectException(InvalidPhpBinaryPath::class);
@@ -122,6 +143,9 @@ final class PhpBinaryPathTest extends TestCase
 
         $phpBinary = PhpBinaryPath::fromPhpBinaryPath(self::VALID_PHP_WITH_WARNINGS);
         self::assertSame(self::VALID_PHP_WITH_WARNINGS, $phpBinary->phpBinaryPath);
+        self::assertSame(OperatingSystemFamily::Linux, $phpBinary->operatingSystemFamily());
+        self::assertSame(Architecture::x86, $phpBinary->machineType());
+        self::assertSame(4, $phpBinary->phpIntSize());
     }
 
     /** @return array<string, array{string, string|null}> */
@@ -149,7 +173,7 @@ final class PhpBinaryPathTest extends TestCase
         chmod($tmpSh, 0777);
 
         $phpBinary = $this->createPartialMock(PhpBinaryPath::class, []);
-        (new ReflectionMethod($phpBinary, '__construct'))->invoke($phpBinary, $tmpSh, $tmpSh, PHP_MAJOR_VERSION, PHP_MINOR_VERSION, PHP_RELEASE_VERSION, PHP_VERSION);
+        self::initialiseBinary($phpBinary, $tmpSh, $tmpSh);
 
         self::assertSame($expectedLibdir, $phpBinary->phpConfigLibdir());
         unlink($tmpSh);
@@ -170,7 +194,7 @@ final class PhpBinaryPathTest extends TestCase
         chmod($tmpSh, 0777);
 
         $phpBinary = $this->createPartialMock(PhpBinaryPath::class, []);
-        (new ReflectionMethod($phpBinary, '__construct'))->invoke($phpBinary, $tmpSh, $tmpSh, PHP_MAJOR_VERSION, PHP_MINOR_VERSION, PHP_RELEASE_VERSION, PHP_VERSION);
+        self::initialiseBinary($phpBinary, $tmpSh, $tmpSh);
 
         self::assertSame("#define HAVE_GD_FREETYPE 1\n", $phpBinary->phpConfigHeader());
         unlink($tmpSh);
@@ -190,7 +214,7 @@ final class PhpBinaryPathTest extends TestCase
         chmod($tmpSh, 0777);
 
         $phpBinary = $this->createPartialMock(PhpBinaryPath::class, []);
-        (new ReflectionMethod($phpBinary, '__construct'))->invoke($phpBinary, $tmpSh, $tmpSh, PHP_MAJOR_VERSION, PHP_MINOR_VERSION, PHP_RELEASE_VERSION, PHP_VERSION);
+        self::initialiseBinary($phpBinary, $tmpSh, $tmpSh);
 
         self::assertNull($phpBinary->phpConfigHeader());
         unlink($tmpSh);
@@ -383,23 +407,16 @@ final class PhpBinaryPathTest extends TestCase
         ];
     }
 
-    #[RequiresOperatingSystemFamily('Linux')]
     #[DataProvider('machineTypeProvider')]
     public function testMachineType(OperatingSystem $os, string $phpinfo, string $uname, int $phpIntSize, Architecture $expectedArchitecture): void
     {
-        $tmpSh = tempnam(sys_get_temp_dir(), uniqid('pie_machine_type_test'));
-        file_put_contents($tmpSh, "#!/usr/bin/env bash\necho \"" . $uname . "\";\n");
-        chmod($tmpSh, 0777);
-
-        $phpBinary = $this->createPartialMock(PhpBinaryPath::class, ['operatingSystem', 'phpinfo', 'phpIntSize']);
-        (new ReflectionMethod($phpBinary, '__construct'))->invoke($phpBinary, $tmpSh, null, PHP_MAJOR_VERSION, PHP_MINOR_VERSION, PHP_RELEASE_VERSION, PHP_VERSION);
+        $phpBinary = $this->createPartialMock(PhpBinaryPath::class, ['operatingSystem', 'phpinfo']);
+        self::initialiseBinary($phpBinary, PHP_BINARY, machine: $uname, intSize: $phpIntSize);
 
         $phpBinary->method('operatingSystem')->willReturn($os);
         $phpBinary->method('phpinfo')->willReturn($phpinfo);
-        $phpBinary->method('phpIntSize')->willReturn($phpIntSize);
 
         self::assertEquals($expectedArchitecture, $phpBinary->machineType());
-        unlink($tmpSh);
     }
 
     public function testPhpIntSize(): void
@@ -468,8 +485,7 @@ final class PhpBinaryPathTest extends TestCase
     public function testRelativeExtensionPathOnWindowsIsFilled(): void
     {
         $phpBinary = $this->createPartialMock(PhpBinaryPath::class, ['phpinfo']);
-        (new ReflectionMethod($phpBinary, '__construct'))
-            ->invoke($phpBinary, trim((string) (new PhpExecutableFinder())->find()), null, PHP_MAJOR_VERSION, PHP_MINOR_VERSION, PHP_RELEASE_VERSION, PHP_VERSION);
+        self::initialiseBinary($phpBinary, trim((string) (new PhpExecutableFinder())->find()));
 
         $configuredExtensionPath = 'foo';
         self::assertDirectoryDoesNotExist($configuredExtensionPath, 'test cannot run if the same-named extension dir already exists in cwd');
@@ -488,8 +504,7 @@ final class PhpBinaryPathTest extends TestCase
     public function testExtensionPathIsImplicitlyCreated(): void
     {
         $phpBinary = $this->createPartialMock(PhpBinaryPath::class, ['phpinfo']);
-        (new ReflectionMethod($phpBinary, '__construct'))
-            ->invoke($phpBinary, trim((string) (new PhpExecutableFinder())->find()), null, PHP_MAJOR_VERSION, PHP_MINOR_VERSION, PHP_RELEASE_VERSION, PHP_VERSION);
+        self::initialiseBinary($phpBinary, trim((string) (new PhpExecutableFinder())->find()));
 
         $configuredExtensionPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . uniqid('PIE_non_existent_extension_path', true);
         self::assertDirectoryDoesNotExist($configuredExtensionPath);
@@ -703,7 +718,7 @@ final class PhpBinaryPathTest extends TestCase
         );
     }
 
-    public function testPhpIsStartedOnceWhenAskedForEachOfItsVersionDetails(): void
+    public function testPhpIsStartedOnceForAllIniIndependentDetails(): void
     {
         $invocations = $this->invocationsOfPhpRecordingArguments(
             static fn (PhpBinaryPath $php): array => [
@@ -712,6 +727,10 @@ final class PhpBinaryPathTest extends TestCase
                 $php->majorVersion(),
                 $php->minorVersion(),
                 $php->phpVersionWithExtra(),
+                $php->operatingSystem(),
+                $php->operatingSystemFamily(),
+                $php->machineType(),
+                $php->phpIntSize(),
             ],
         );
 
