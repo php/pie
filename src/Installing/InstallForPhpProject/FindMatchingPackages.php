@@ -11,24 +11,30 @@ use OutOfRangeException;
 use Php\Pie\DependencyResolver\Package;
 use Php\Pie\ExtensionName;
 use Php\Pie\ExtensionType;
+use Php\Pie\Util\Emoji;
 
 use function array_filter;
 use function array_key_exists;
 use function array_merge;
 use function array_values;
 use function count;
+use function implode;
+use function is_string;
+use function number_format;
+use function sprintf;
 use function usort;
 
 /**
  * @internal This is not public API for PIE, so should not be depended upon unless you accept the risk of BC breaks
  *
- * @phpstan-type MatchingPackages = list<array{name: string, description: ?string, ...}>
+ * @phpstan-type MatchingPackage = array{name: string, description: ?string, downloads?: int, favers?: int, ...}
+ * @phpstan-type MatchingPackages = list<MatchingPackage>
  */
 class FindMatchingPackages
 {
     /**
-     * @param list<array{name: string, description: ?string, downloads?: int}> $matches
-     * @param non-empty-string                                                 $searchTerm
+     * @param MatchingPackages $matches
+     * @param non-empty-string $searchTerm
      *
      * @return MatchingPackages
      */
@@ -100,5 +106,25 @@ class FindMatchingPackages
         }
 
         return $this->filterToCompatible($pieComposer, $matches, $searchTerm);
+    }
+
+    /** @param MatchingPackage $match */
+    public static function formatMatchDetails(array $match): string
+    {
+        $details = [];
+
+        if (isset($match['downloads'])) {
+            $details[] = sprintf('%s %s downloads', Emoji::COMPUTER, number_format($match['downloads']));
+        }
+
+        if (isset($match['favers'])) {
+            $details[] = sprintf('%s %s stars', Emoji::STAR, number_format($match['favers']));
+        }
+
+        if (array_key_exists('extension-name', $match) && is_string($match['extension-name'])) {
+            $details[] = 'provides extension: ' . $match['extension-name'];
+        }
+
+        return count($details) ? ' (' . implode(', ', $details) . ')' : '';
     }
 }

@@ -35,4 +35,15 @@ final class InfoCommandTest extends IsolatedWorkingDirectoryTestCase
         self::assertStringContainsString('--enable-example-pie-extension  (whether to enable example-pie-extension support)', $outputString);
         self::assertStringContainsString('--with-hello-name=?  (Name ot use when saying hello)', $outputString);
     }
+
+    public function testSuggestionsForInvalidPackageNameIncludeDownloadsAndStars(): void
+    {
+        $this->commandTester->execute(['requested-package-and-version' => ['example-pie-extension']]);
+
+        self::assertSame(1, $this->commandTester->getStatusCode());
+        self::assertMatchesRegularExpression(
+            '#asgrim/example-pie-extension \(💻 [\d,]+ downloads, ⭐ [\d,]+ stars, provides extension: example_pie_extension\): Example PIE extension#u',
+            $this->commandTester->getDisplay(),
+        );
+    }
 }

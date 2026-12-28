@@ -21,6 +21,7 @@ use Php\Pie\Installing\InstallForPhpProject\DetermineExtensionsRequired;
 use Php\Pie\Installing\InstallForPhpProject\ExtensionInstalledStatus;
 use Php\Pie\Installing\InstallForPhpProject\ExtensionToPackageSelections;
 use Php\Pie\Installing\InstallForPhpProject\FetchReferencePackageMap;
+use Php\Pie\Installing\InstallForPhpProject\FindMatchingPackages;
 use Php\Pie\Installing\InstallForPhpProject\InstallPiePackageFromPath;
 use Php\Pie\Installing\InstallForPhpProject\InstallSelectedPackage;
 use Php\Pie\Installing\InstallForPhpProject\NoMatchingPackagesFound;
@@ -253,9 +254,8 @@ final class InstallExtensionsForProjectCommand extends Command
 
             return false;
         } catch (PackageSelectionRequired $e) {
-            // @todo https://github.com/php/pie/issues/592
             $options = array_map(
-                static fn (array $match) => sprintf('  --select=%s=%s', $e->extensionName->name(), $match['name']),
+                static fn (array $match) => sprintf('  --select=%s=%s%s', $e->extensionName->name(), $match['name'], FindMatchingPackages::formatMatchDetails($match)),
                 $e->matches,
             );
 

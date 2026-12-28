@@ -17,6 +17,7 @@ use Php\Pie\ExtensionName;
 use Php\Pie\ExtensionType;
 use Php\Pie\Installing\InstallForPhpProject\FindMatchingPackages;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(FindMatchingPackages::class)]
@@ -198,5 +199,39 @@ final class FindMatchingPackagesTest extends TestCase
         $this->expectException(OutOfRangeException::class);
 
         (new FindMatchingPackages())->byProvider($composer, ExtensionName::normaliseFromString('bar'));
+    }
+
+    /** @return array<string, array{0: array{downloads?: int, favers?: int, extension-name?: string}, 1: string}> */
+    public static function matchDetailsProvider(): array
+    {
+        return [
+            'all details' => [
+                ['downloads' => 147429, 'favers' => 10218, 'extension-name' => 'redis'],
+                ' (💻 147,429 downloads, ⭐ 10,218 stars, provides extension: redis)',
+            ],
+            'zero values' => [
+                ['downloads' => 0, 'favers' => 0, 'extension-name' => 'redis'],
+                ' (💻 0 downloads, ⭐ 0 stars, provides extension: redis)',
+            ],
+            'no downloads or stars' => [
+                ['extension-name' => 'redis'],
+                ' (provides extension: redis)',
+            ],
+            'no extension name' => [
+                ['downloads' => 6, 'favers' => 2],
+                ' (💻 6 downloads, ⭐ 2 stars)',
+            ],
+            'no details' => [[], ''],
+        ];
+    }
+
+    /** @param array{downloads?: int, favers?: int, extension-name?: string} $details */
+    #[DataProvider('matchDetailsProvider')]
+    public function testFormatMatchDetails(array $details, string $expected): void
+    {
+        self::assertSame(
+            $expected,
+            FindMatchingPackages::formatMatchDetails(['name' => 'phpredis/phpredis', 'description' => null] + $details),
+        );
     }
 }
