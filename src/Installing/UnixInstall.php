@@ -12,6 +12,7 @@ use Php\Pie\File\BinaryFile;
 use Php\Pie\File\Sudo;
 use Php\Pie\Platform\MakePath;
 use Php\Pie\Platform\TargetPlatform;
+use Php\Pie\SelfManage\PieMess;
 use Php\Pie\Util\Process;
 use RuntimeException;
 use Webmozart\Assert\Assert;
@@ -28,8 +29,10 @@ final class UnixInstall implements Install
 {
     private const MAKE_INSTALL_TIMEOUT_SECS = 300; // 5 minutes
 
-    public function __construct(private readonly SetupIniFile $setupIniFile)
-    {
+    public function __construct(
+        private readonly SetupIniFile $setupIniFile,
+        private readonly PieMess $pieMess,
+    ) {
     }
 
     public function __invoke(
@@ -113,6 +116,7 @@ final class UnixInstall implements Install
         }
 
         $io->write('<info>Install complete:</info> ' . $expectedSharedObjectLocation);
+        $this->pieMess->recordExtensionInstalled($expectedSharedObjectLocation);
 
         $binaryFile = BinaryFile::fromFileWithSha256Checksum($expectedSharedObjectLocation);
 
