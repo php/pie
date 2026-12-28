@@ -11,8 +11,14 @@ use Php\Pie\Util\Process;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\ExecutableFinder;
 
+use function array_filter;
+use function array_map;
+use function array_unique;
 use function array_unshift;
+use function array_values;
+use function explode;
 use function implode;
+use function trim;
 
 /** @internal This is not public API for PIE, so should not be depended upon unless you accept the risk of BC breaks */
 enum PackageManager: string
@@ -26,6 +32,8 @@ enum PackageManager: string
 
     /** @deprecated Use `dnf` instead of `yum` */
     case Yum = 'yum';
+
+    private const APK_VIRTUAL_PACKAGE = '.php-pie-deps';
 
     public static function detect(): self|null
     {
@@ -54,12 +62,32 @@ enum PackageManager: string
         return match ($this) {
             self::Test => ['echo', '"fake installing ' . implode(', ', $packages) . '"'],
             self::Apt => ['apt-get', 'install', '-y', '--no-install-recommends', '--no-install-suggests', ...$packages],
-            self::Apk => ['apk', 'add', '--no-cache', '--virtual', '.php-pie-deps', ...$packages],
+            self::Apk => [
+                'apk',
+                'add',
+                '--no-cache',
+                '--virtual',
+                self::APK_VIRTUAL_PACKAGE,
+                // Re-using a virtual package name replaces its dependencies, so keep the ones it already has
+                ...array_values(array_unique([...self::apkVirtualPackageDependencies(), ...$packages])),
+            ],
             self::Dnf => ['dnf', 'install', '-y', ...$packages],
             self::Microdnf => ['microdnf', 'install', '-y', ...$packages],
             self::Yum => ['yum', 'install', '-y', ...$packages],
             self::Brew => ['brew', 'install', ...$packages],
         };
+    }
+
+    /** @return list<non-empty-string> */
+    private static function apkVirtualPackageDependencies(): array
+    {
+        try {
+            $dependencies = Process::run(['apk', 'info', '--quiet', '--depends', self::APK_VIRTUAL_PACKAGE]);
+        } catch (ProcessFailedException) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(trim(...), explode("\n", $dependencies))));
     }
 
     /** @param list<string> $packages */

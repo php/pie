@@ -18,6 +18,7 @@ COPY --from=build_pie_phar /app/pie.phar /usr/local/bin/pie
 RUN pie install --auto-install-build-tools -v asgrim/example-pie-extension:2.0.5
 RUN apk del .php-pie-deps
 RUN pie show
+RUN pie install --auto-install-build-tools --auto-install-system-dependencies --force -v php/sodium
 
 FROM fedora_base AS test_pie_installs_build_tools_on_fedora
 RUN dnf install -y php php-pecl-zip unzip bzip2-devel
