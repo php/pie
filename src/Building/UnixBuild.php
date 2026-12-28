@@ -139,7 +139,10 @@ final class UnixBuild implements Build
             throw ExtensionBinaryNotFound::fromExpectedBinary($expectedSoFile);
         }
 
-        if ($targetPlatform->operatingSystemFamily === OperatingSystemFamily::Linux) {
+        if (
+            $targetPlatform->operatingSystemFamily === OperatingSystemFamily::Linux
+            && ! (bool) Platform::getEnv('PIE_DISABLE_STRIP_DEBUG')
+        ) {
             $this->stripDebugSymbols($expectedSoFile, $io, $outputCallback);
         }
 

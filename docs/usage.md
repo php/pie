@@ -464,6 +464,15 @@ run `pie download` first. This does not apply to pre-built binary extensions.
 > There may be some instances where an extension will not compile offline, for
 > example if the build script requires connectivity.
 
+### Stripping debug symbols (from PIE 1.7+)
+
+From PIE 1.7 onwards, debug symbols are automatically stripped from the built
+`.so` file on Linux systems using the `strip --strip-debug` command, if
+possible. If you need to debug the built extension, you will need to provide
+the `PIE_DISABLE_STRIP_DEBUG=1` environment variable, otherwise `gdb` won't get
+any debug symbols. Pre-packaged binaries and builds on non-Linux operating
+systems are not stripped.
+
 ## Check and install missing extensions for your project
 
 You can use `pie install` when in a PHP project working directory to check the
