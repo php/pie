@@ -13,6 +13,7 @@ use Php\Pie\DependencyResolver\FetchDependencyStatuses;
 use Php\Pie\DependencyResolver\RequestedPackageAndVersion;
 use Php\Pie\Platform\PackageManager;
 use Php\Pie\Platform\TargetPlatform;
+use Php\Pie\SelfManage\PieMess;
 use Throwable;
 
 use function array_filter;
@@ -34,6 +35,7 @@ class PrescanSystemDependencies
         private readonly SystemDependenciesDefinition $systemDependenciesDefinition,
         private readonly PackageManager|null $packageManager,
         private readonly IOInterface $io,
+        private readonly PieMess $pieMess,
     ) {
     }
 
@@ -110,7 +112,7 @@ class PrescanSystemDependencies
         }
 
         try {
-            $this->packageManager->install($this->io, $packageManagerPackages);
+            $this->packageManager->install($this->io, $packageManagerPackages, $this->pieMess);
 
             $this->io->write('<info>Missing system dependencies have been installed.</info>');
         } catch (Throwable $anything) {

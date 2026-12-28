@@ -7,6 +7,7 @@ namespace Php\Pie\Platform;
 use Composer\IO\IOInterface;
 use Php\Pie\File\Sudo;
 use Php\Pie\Platform;
+use Php\Pie\SelfManage\PieMess;
 use Php\Pie\Util\Process;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\ExecutableFinder;
@@ -90,8 +91,8 @@ enum PackageManager: string
         return array_values(array_filter(array_map(trim(...), explode("\n", $dependencies))));
     }
 
-    /** @param list<string> $packages */
-    public function install(IOInterface $io, array $packages): void
+    /** @param list<non-empty-string> $packages */
+    public function install(IOInterface $io, array $packages, PieMess $pieMess): void
     {
         if ($this === self::Yum) {
             $io->writeError('<warning>Usage of `yum` in PIE is deprecated in favour of `dnf`, and will be removed in a future release of PIE.</warning>');
@@ -103,6 +104,7 @@ enum PackageManager: string
 
         try {
             Process::run($cmd, outputCallback: $outputCallback);
+            $pieMess->recordSystemPackagesInstalled($this, $packages);
 
             return;
         } catch (ProcessFailedException $e) {
@@ -110,6 +112,7 @@ enum PackageManager: string
                 array_unshift($cmd, Sudo::find());
 
                 Process::run($cmd, outputCallback: $outputCallback);
+                $pieMess->recordSystemPackagesInstalled($this, $packages);
 
                 return;
             }

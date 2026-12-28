@@ -29,6 +29,7 @@ use Php\Pie\Platform\PackageManager;
 use Php\Pie\Platform\TargetPhp\PhpBinaryPath;
 use Php\Pie\Platform\TargetPlatform;
 use Php\Pie\Platform\ThreadSafetyMode;
+use Php\Pie\SelfManage\PieMess;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -67,6 +68,7 @@ final class PrescanSystemDependenciesTest extends TestCase
             new SystemDependenciesDefinition([]),
             null,
             $this->io,
+            $this->createMock(PieMess::class),
         );
 
         $systemDependenciesWereInstalled = ($scanner)($this->composer, $this->targetPlatform, $this->platformRepository, new RequestedPackageAndVersion('foo/foo', null), true);
@@ -118,6 +120,7 @@ final class PrescanSystemDependenciesTest extends TestCase
             new SystemDependenciesDefinition([]),
             PackageManager::Test,
             $this->io,
+            $this->createMock(PieMess::class),
         );
 
         ($scanner)($this->composer, $targetPlatform, PhpBinaryPathBasedPlatformRepository::forTargetPlatform($targetPlatform, $this->composer), $request, true);
@@ -136,6 +139,7 @@ final class PrescanSystemDependenciesTest extends TestCase
             new SystemDependenciesDefinition([]),
             PackageManager::Test,
             $this->io,
+            $this->createMock(PieMess::class),
         );
 
         $request         = new RequestedPackageAndVersion('foo/foo', null);
@@ -174,6 +178,7 @@ final class PrescanSystemDependenciesTest extends TestCase
             new SystemDependenciesDefinition([]),
             PackageManager::Test,
             $this->io,
+            $this->createMock(PieMess::class),
         );
 
         $request         = new RequestedPackageAndVersion('foo/foo', null);
@@ -216,6 +221,7 @@ final class PrescanSystemDependenciesTest extends TestCase
             ]),
             PackageManager::Test,
             $this->io,
+            $this->createMock(PieMess::class),
         );
 
         $request         = new RequestedPackageAndVersion('foo/foo', null);
@@ -258,6 +264,7 @@ final class PrescanSystemDependenciesTest extends TestCase
             ]),
             PackageManager::Apk,
             $this->io,
+            $this->createMock(PieMess::class),
         );
 
         $request         = new RequestedPackageAndVersion('foo/foo', null);
@@ -300,6 +307,7 @@ final class PrescanSystemDependenciesTest extends TestCase
             ]),
             PackageManager::Test,
             $this->io,
+            $this->createMock(PieMess::class),
         );
 
         $request         = new RequestedPackageAndVersion('foo/foo', null);
@@ -343,6 +351,7 @@ final class PrescanSystemDependenciesTest extends TestCase
             ]),
             PackageManager::Test,
             $this->io,
+            $this->createMock(PieMess::class),
         );
 
         $request         = new RequestedPackageAndVersion('foo/foo', null);
@@ -490,6 +499,7 @@ final class PrescanSystemDependenciesTest extends TestCase
             SystemDependenciesDefinition::default(),
             $packageManager,
             $this->io,
+            $this->createMock(PieMess::class),
         );
 
         $request         = new RequestedPackageAndVersion('foo/foo', null);

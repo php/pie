@@ -15,8 +15,10 @@ use Php\Pie\Platform\ThreadSafetyMode;
 use Php\Pie\SelfManage\BuildTools\BinaryBuildToolFinder;
 use Php\Pie\SelfManage\BuildTools\BuildToolStatus;
 use Php\Pie\SelfManage\BuildTools\CheckAllBuildTools;
+use Php\Pie\SelfManage\PieMess;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use ReflectionProperty;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -44,7 +46,7 @@ final class CheckAllBuildToolsTest extends TestCase
     {
         $checkAllBuildTools = new CheckAllBuildTools([
             new BinaryBuildToolFinder('echo', [PackageManager::Test->value => 'coreutils']),
-        ]);
+        ], $this->createMock(PieMess::class));
 
         $statuses = $checkAllBuildTools->statuses(self::targetPlatform(), PackageManager::Test);
 
@@ -58,7 +60,7 @@ final class CheckAllBuildToolsTest extends TestCase
     {
         $checkAllBuildTools = new CheckAllBuildTools([
             new BinaryBuildToolFinder('bloop', [PackageManager::Test->value => 'coreutils']),
-        ]);
+        ], $this->createMock(PieMess::class));
 
         $statuses = $checkAllBuildTools->statuses(self::targetPlatform(), PackageManager::Test);
 
@@ -72,7 +74,7 @@ final class CheckAllBuildToolsTest extends TestCase
     {
         $checkAllBuildTools = new CheckAllBuildTools([
             new BinaryBuildToolFinder('bloop', [PackageManager::Test->value => 'coreutils']),
-        ]);
+        ], $this->createMock(PieMess::class));
 
         $statuses = $checkAllBuildTools->statuses(self::targetPlatform(), null);
 
@@ -90,7 +92,10 @@ final class CheckAllBuildToolsTest extends TestCase
         $phpBinary->method('minorVersion')->willReturn(4);
         (new ReflectionProperty(PhpBinaryPath::class, 'phpBinaryPath'))->setValue($phpBinary, '/path/to/php');
 
-        $statuses = CheckAllBuildTools::buildToolsFactory()->statuses(
+        $container = $this->createMock(ContainerInterface::class);
+        $container->method('get')->with(PieMess::class)->willReturn($this->createMock(PieMess::class));
+
+        $statuses = CheckAllBuildTools::buildToolsFactory($container)->statuses(
             new TargetPlatform(
                 OperatingSystem::NonWindows,
                 OperatingSystemFamily::Linux,
@@ -120,7 +125,7 @@ final class CheckAllBuildToolsTest extends TestCase
 
         $checkAllBuildTools = new CheckAllBuildTools([
             new BinaryBuildToolFinder('echo', [PackageManager::Test->value => 'coreutils']),
-        ]);
+        ], $this->createMock(PieMess::class));
 
         $checkAllBuildTools->check(
             $io,
@@ -142,7 +147,7 @@ final class CheckAllBuildToolsTest extends TestCase
 
         $checkAllBuildTools = new CheckAllBuildTools([
             new BinaryBuildToolFinder('bloop', [PackageManager::Test->value => 'coreutils']),
-        ]);
+        ], $this->createMock(PieMess::class));
 
         $checkAllBuildTools->check(
             $io,
@@ -165,7 +170,7 @@ final class CheckAllBuildToolsTest extends TestCase
 
         $checkAllBuildTools = new CheckAllBuildTools([
             new BinaryBuildToolFinder('bloop', [PackageManager::Test->value => 'coreutils']),
-        ]);
+        ], $this->createMock(PieMess::class));
 
         $checkAllBuildTools->check(
             $io,
@@ -187,7 +192,7 @@ final class CheckAllBuildToolsTest extends TestCase
 
         $checkAllBuildTools = new CheckAllBuildTools([
             new BinaryBuildToolFinder('bloop', [PackageManager::Test->value => 'coreutils']),
-        ]);
+        ], $this->createMock(PieMess::class));
 
         $checkAllBuildTools->check(
             $io,
