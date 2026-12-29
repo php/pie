@@ -7,6 +7,7 @@ namespace Php\Pie;
 
 use Php\Pie\Command\BuildCommand;
 use Php\Pie\Command\CheckBuildToolsCommand;
+use Php\Pie\Command\CleanupCommand;
 use Php\Pie\Command\DownloadCommand;
 use Php\Pie\Command\InfoCommand;
 use Php\Pie\Command\InstallCommand;
@@ -63,6 +64,7 @@ $application->setCommandLoader(new ContainerCommandLoader(
         'self-verify' => SelfVerifyCommand::class,
         'install-extensions-for-project' => InstallExtensionsForProjectCommand::class,
         'check-build-tools' => CheckBuildToolsCommand::class,
+        'cleanup' => CleanupCommand::class,
     ],
 ));
 
