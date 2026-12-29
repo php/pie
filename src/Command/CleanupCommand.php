@@ -12,6 +12,8 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
+use function sprintf;
+
 #[AsCommand(
     name: 'cleanup',
     description: 'Clean up build dependencies and system packages that PIE installed, keeping runtime libraries needed by extensions.',
@@ -29,11 +31,16 @@ final class CleanupCommand extends Command
     public function execute(InputInterface $input, OutputInterface $output): int
     {
         if ($this->packageManager === null || $this->pieMess->systemPackagesInstalled($this->packageManager) === []) {
-            $this->io->write('Nothing to clean up.');
+            $this->io->writeError('Nothing to clean up.');
 
             return Command::SUCCESS;
         }
 
-        return Command::SUCCESS;
+        switch ($this->packageManager) {
+            default:
+                $this->io->writeError(sprintf('%s is not yet supported for cleanup.', $this->packageManager->name));
+
+                return Command::FAILURE;
+        }
     }
 }
