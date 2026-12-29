@@ -18,6 +18,7 @@ use Php\Pie\Platform\OperatingSystemFamily;
 use Php\Pie\Platform\TargetPhp\PhpBinaryPath;
 use Php\Pie\Platform\TargetPlatform;
 use Php\Pie\Platform\ThreadSafetyMode;
+use Php\Pie\SelfManage\PieMess;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -67,9 +68,12 @@ final class UninstallUsingUnlinkTest extends TestCase
             null,
         );
 
+        $pieMess = $this->createMock(PieMess::class);
+        $pieMess->expects(self::never())->method('forgetExtension');
+
         $this->expectException(PackageMetadataMissing::class);
         $this->expectExceptionMessage('PIE metadata was missing for package foobar/foobar. Missing metadata keys: pie-installed-binary, pie-installed-binary-checksum');
-        (new UninstallUsingUnlink())($targetPlatform, $package);
+        (new UninstallUsingUnlink($pieMess))($targetPlatform, $package);
     }
 
     public function testBinaryFileIsRemoved(): void
@@ -113,7 +117,10 @@ final class UninstallUsingUnlinkTest extends TestCase
             null,
         );
 
-        $uninstalled = (new UninstallUsingUnlink())($targetPlatform, $package);
+        $pieMess = $this->createMock(PieMess::class);
+        $pieMess->expects(self::once())->method('forgetExtension')->with($extensionFile);
+
+        $uninstalled = (new UninstallUsingUnlink($pieMess))($targetPlatform, $package);
 
         self::assertSame($extensionFile, $uninstalled->filePath);
         self::assertFileDoesNotExist($extensionFile);
@@ -161,7 +168,10 @@ final class UninstallUsingUnlinkTest extends TestCase
             null,
         );
 
-        $uninstalled = (new UninstallUsingUnlink())($targetPlatform, $package);
+        $pieMess = $this->createMock(PieMess::class);
+        $pieMess->expects(self::once())->method('forgetExtension')->with($extensionFile);
+
+        $uninstalled = (new UninstallUsingUnlink($pieMess))($targetPlatform, $package);
 
         self::assertSame($extensionFile, $uninstalled->filePath);
         self::assertFileDoesNotExist($extensionFile);
@@ -213,7 +223,10 @@ final class UninstallUsingUnlinkTest extends TestCase
             null,
         );
 
-        $uninstalled = (new UninstallUsingUnlink())($targetPlatform, $package);
+        $pieMess = $this->createMock(PieMess::class);
+        $pieMess->expects(self::once())->method('forgetExtension')->with($extensionFile);
+
+        $uninstalled = (new UninstallUsingUnlink($pieMess))($targetPlatform, $package);
 
         self::assertSame($extensionFile, $uninstalled->filePath);
         self::assertFileDoesNotExist($extensionFile);
@@ -264,8 +277,11 @@ final class UninstallUsingUnlinkTest extends TestCase
             null,
         );
 
+        $pieMess = $this->createMock(PieMess::class);
+        $pieMess->expects(self::never())->method('forgetExtension');
+
         try {
-            (new UninstallUsingUnlink())($targetPlatform, $package);
+            (new UninstallUsingUnlink($pieMess))($targetPlatform, $package);
             self::fail('Expected exception was NOT thrown');
         } catch (RuntimeException $e) {
             self::assertSame(
