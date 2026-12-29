@@ -9,9 +9,11 @@ use Php\Pie\File\Sudo;
 use Php\Pie\Platform;
 use Php\Pie\SelfManage\PieMess;
 use Php\Pie\Util\Process;
+use RuntimeException;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\ExecutableFinder;
 
+use function array_diff;
 use function array_filter;
 use function array_map;
 use function array_unique;
@@ -19,6 +21,7 @@ use function array_unshift;
 use function array_values;
 use function explode;
 use function implode;
+use function sprintf;
 use function trim;
 
 /** @internal This is not public API for PIE, so should not be depended upon unless you accept the risk of BC breaks */
@@ -34,7 +37,8 @@ enum PackageManager: string
     /** @deprecated Use `dnf` instead of `yum` */
     case Yum = 'yum';
 
-    private const APK_VIRTUAL_PACKAGE = '.php-pie-deps';
+    private const APK_VIRTUAL_PACKAGE         = '.php-pie-deps';
+    private const APK_RUNTIME_VIRTUAL_PACKAGE = '.php-pie-runtime-deps';
 
     public static function detect(): self|null
     {
@@ -58,7 +62,7 @@ enum PackageManager: string
      *
      * @return list<string>
      */
-    public function installCommand(array $packages): array
+    public function installCommand(array $packages, string $apkVirtualPackage = self::APK_VIRTUAL_PACKAGE): array
     {
         return match ($this) {
             self::Test => ['echo', '"fake installing ' . implode(', ', $packages) . '"'],
@@ -68,9 +72,9 @@ enum PackageManager: string
                 'add',
                 '--no-cache',
                 '--virtual',
-                self::APK_VIRTUAL_PACKAGE,
+                $apkVirtualPackage,
                 // Re-using a virtual package name replaces its dependencies, so keep the ones it already has
-                ...array_values(array_unique([...self::apkVirtualPackageDependencies(), ...$packages])),
+                ...array_values(array_unique([...self::apkVirtualPackageDependencies($apkVirtualPackage) ?? [], ...$packages])),
             ],
             self::Dnf => ['dnf', 'install', '-y', ...$packages],
             self::Microdnf => ['microdnf', 'install', '-y', ...$packages],
@@ -79,13 +83,54 @@ enum PackageManager: string
         };
     }
 
-    /** @return list<non-empty-string> */
-    private static function apkVirtualPackageDependencies(): array
+    /**
+     * @param list<string> $packages
+     *
+     * @return list<string>
+     */
+    public function keepCommand(array $packages): array
+    {
+        return match ($this) {
+            self::Test => ['echo', '"fake keeping ' . implode(', ', $packages) . '"'],
+            self::Apk => $this->installCommand($packages, self::APK_RUNTIME_VIRTUAL_PACKAGE),
+            default => throw new RuntimeException(sprintf('Keeping packages with %s is not yet supported', $this->value)),
+        };
+    }
+
+    /**
+     * @param list<string> $packages
+     *
+     * @return list<string>|null
+     */
+    public function removeCommand(array $packages): array|null
+    {
+        if ($this === self::Test) {
+            return ['echo', '"fake removing ' . implode(', ', $packages) . '"'];
+        }
+
+        if ($this !== self::Apk) {
+            throw new RuntimeException(sprintf('Removing packages with %s is not yet supported', $this->value));
+        }
+
+        $dependencies = self::apkVirtualPackageDependencies(self::APK_VIRTUAL_PACKAGE);
+        if ($dependencies === null) {
+            return null;
+        }
+
+        $remaining = array_values(array_diff($dependencies, $packages));
+
+        return $remaining === []
+            ? ['apk', 'del', '--no-cache', self::APK_VIRTUAL_PACKAGE]
+            : ['apk', 'add', '--no-cache', '--virtual', self::APK_VIRTUAL_PACKAGE, ...$remaining];
+    }
+
+    /** @return list<non-empty-string>|null */
+    private static function apkVirtualPackageDependencies(string $virtualPackage): array|null
     {
         try {
-            $dependencies = Process::run(['apk', 'info', '--quiet', '--depends', self::APK_VIRTUAL_PACKAGE]);
+            $dependencies = Process::run(['apk', 'info', '--quiet', '--depends', $virtualPackage]);
         } catch (ProcessFailedException) {
-            return [];
+            return null;
         }
 
         return array_values(array_filter(array_map(trim(...), explode("\n", $dependencies))));
@@ -98,26 +143,48 @@ enum PackageManager: string
             $io->writeError('<warning>Usage of `yum` in PIE is deprecated in favour of `dnf`, and will be removed in a future release of PIE.</warning>');
         }
 
+        self::run($io, self::installCommand($packages));
+        $pieMess->recordSystemPackagesInstalled($this, $packages);
+    }
+
+    /** @param list<non-empty-string> $packages */
+    public function keep(IOInterface $io, array $packages): void
+    {
+        self::run($io, $this->keepCommand($packages));
+    }
+
+    /** @param list<non-empty-string> $packages */
+    public function remove(IOInterface $io, array $packages, PieMess $pieMess): void
+    {
+        $command = $this->removeCommand($packages);
+
+        if ($command !== null) {
+            self::run($io, $command);
+        }
+
+        $pieMess->forgetSystemPackages($this, $packages);
+    }
+
+    /**
+     * @param list<string> $command
+     *
+     * @throws ProcessFailedException
+     */
+    private static function run(IOInterface $io, array $command): void
+    {
+        $io->writeError(sprintf('Running: %s', implode(' ', $command)), true, IOInterface::VERBOSE);
+
         $outputCallback = Process::outputCallbackForVerbosity($io, IOInterface::VERY_VERBOSE);
 
-        $cmd = self::installCommand($packages);
-
         try {
-            Process::run($cmd, outputCallback: $outputCallback);
-            $pieMess->recordSystemPackagesInstalled($this, $packages);
-
-            return;
+            Process::run($command, outputCallback: $outputCallback);
         } catch (ProcessFailedException $e) {
-            if (Platform::isInteractive() && Process::processProbablyPermissionDenied($e)) {
-                array_unshift($cmd, Sudo::find());
-
-                Process::run($cmd, outputCallback: $outputCallback);
-                $pieMess->recordSystemPackagesInstalled($this, $packages);
-
-                return;
+            if (! Platform::isInteractive() || ! Process::processProbablyPermissionDenied($e)) {
+                throw $e;
             }
 
-            throw $e;
+            array_unshift($command, Sudo::find());
+            Process::run($command, outputCallback: $outputCallback);
         }
     }
 }

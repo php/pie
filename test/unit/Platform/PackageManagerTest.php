@@ -10,6 +10,7 @@ use Php\Pie\Platform\PackageManager;
 use Php\Pie\SelfManage\PieMess;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 
 use function sys_get_temp_dir;
@@ -35,6 +36,10 @@ final class PackageManagerTest extends TestCase
             PackageManager::Apk->installCommand(['a', 'b']),
         );
         self::assertSame(
+            ['apk', 'add', '--no-cache', '--virtual', '.php-pie-runtime-deps', 'a', 'b'],
+            PackageManager::Apk->installCommand(['a', 'b'], '.php-pie-runtime-deps'),
+        );
+        self::assertSame(
             ['dnf', 'install', '-y', 'a', 'b'],
             PackageManager::Dnf->installCommand(['a', 'b']),
         );
@@ -50,6 +55,51 @@ final class PackageManagerTest extends TestCase
             ['brew', 'install', 'a', 'b'],
             PackageManager::Brew->installCommand(['a', 'b']),
         );
+    }
+
+    public function testKeepCommand(): void
+    {
+        self::assertSame(
+            ['echo', '"fake keeping a, b"'],
+            PackageManager::Test->keepCommand(['a', 'b']),
+        );
+        self::assertSame(
+            ['apk', 'add', '--no-cache', '--virtual', '.php-pie-runtime-deps', 'a', 'b'],
+            PackageManager::Apk->keepCommand(['a', 'b']),
+        );
+    }
+
+    public function testKeepRunsTheKeepCommand(): void
+    {
+        $io = new BufferIO(verbosity: OutputInterface::VERBOSITY_VERY_VERBOSE);
+
+        PackageManager::Test->keep($io, ['a', 'b']);
+
+        self::assertStringContainsString('fake keeping a, b', $io->getOutput());
+    }
+
+    public function testRemoveCommand(): void
+    {
+        self::assertSame(
+            ['echo', '"fake removing a, b"'],
+            PackageManager::Test->removeCommand(['a', 'b']),
+        );
+        self::assertNull(PackageManager::Apk->removeCommand(['a', 'b']));
+    }
+
+    public function testRemoveIsForgottenInPieMess(): void
+    {
+        $workingDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . uniqid('pie_package_manager_test', true);
+        $mess       = new PieMess($workingDir);
+        $mess->recordSystemPackagesInstalled(PackageManager::Test, ['a', 'b', 'c']);
+
+        try {
+            PackageManager::Test->remove(new BufferIO(), ['a', 'b'], $mess);
+
+            self::assertSame(['c'], $mess->systemPackagesInstalled(PackageManager::Test));
+        } finally {
+            (new Filesystem())->remove($workingDir);
+        }
     }
 
     public function testInstallWithYumWritesDeprecationWarning(): void
