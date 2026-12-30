@@ -19,6 +19,7 @@ use function array_map;
 use function array_unique;
 use function array_unshift;
 use function array_values;
+use function basename;
 use function explode;
 use function implode;
 use function sprintf;
@@ -81,6 +82,84 @@ enum PackageManager: string
             self::Yum => ['yum', 'install', '-y', ...$packages],
             self::Brew => ['brew', 'install', ...$packages],
         };
+    }
+
+    public function supportsCleanup(): bool
+    {
+        return $this === self::Test || $this === self::Apk;
+    }
+
+    /**
+     * @param list<non-empty-string> $extensions
+     *
+     * @return list<non-empty-string>
+     *
+     * @throws ProcessFailedException
+     */
+    public function runtimeLibrariesFor(IOInterface $io, array $extensions): array
+    {
+        $runtimeLibraries = [];
+
+        foreach ($extensions as $extension) {
+            $needed = match ($this) {
+                self::Test => ['test-runtime-for-' . basename($extension)],
+                self::Apk => self::apkSonamesNeededBy($extension),
+                default => throw new RuntimeException(sprintf('Finding runtime libraries with %s is not yet supported', $this->value)),
+            };
+
+            $io->writeError(
+                sprintf('Extension %s needs: %s', $extension, $needed === [] ? '(nothing)' : implode(', ', $needed)),
+                true,
+                IOInterface::VERBOSE,
+            );
+
+            foreach ($needed as $library) {
+                $keepable = $this->keepableLibrary($io, $library);
+
+                if ($keepable === null) {
+                    continue;
+                }
+
+                $runtimeLibraries[] = $keepable;
+            }
+        }
+
+        return array_values(array_unique($runtimeLibraries));
+    }
+
+    /**
+     * @return list<non-empty-string>
+     *
+     * @throws ProcessFailedException
+     */
+    private static function apkSonamesNeededBy(string $extension): array
+    {
+        return array_values(array_filter(array_map(
+            trim(...),
+            explode(',', Process::run(['scanelf', '--needed', '--nobanner', '--format', '%n#F', $extension])),
+        )));
+    }
+
+    /**
+     * @param non-empty-string $library
+     *
+     * @return non-empty-string|null
+     */
+    private function keepableLibrary(IOInterface $io, string $library): string|null
+    {
+        if ($this !== self::Apk) {
+            return $library;
+        }
+
+        try {
+            Process::run(['apk', 'info', '-e', 'so:' . $library]);
+        } catch (ProcessFailedException) {
+            $io->writeError(sprintf('  %s is not provided by an apk package, skipping', $library), true, IOInterface::VERBOSE);
+
+            return null;
+        }
+
+        return 'so:' . $library;
     }
 
     /**
