@@ -95,8 +95,20 @@ final class PackageManagerTest extends TestCase
         );
 
         $output = $io->getOutput();
-        self::assertStringContainsString('Extension /path/to/foo.so needs: libfoo.so.1, libc.musl-x86_64.so.1', $output);
-        self::assertStringContainsString('libc.musl-x86_64.so.1 is not provided by an apk package, skipping', $output);
+        self::assertStringContainsString('Extension /path/to/foo.so needs: libfoo.so.1, libunpackaged.so.1, libc.musl-x86_64.so.1', $output);
+        self::assertStringContainsString('libunpackaged.so.1 is not provided by an apk package, skipping', $output);
+    }
+
+    public function testApkRuntimeLibrariesSkipCoreSystemLibraries(): void
+    {
+        $this->useFakeBinaries(self::FAKE_APK_PATH . 'virtual-packages-installed');
+        $io = new BufferIO(verbosity: OutputInterface::VERBOSITY_VERBOSE);
+
+        self::assertNotContains(
+            'so:libc.musl-x86_64.so.1',
+            PackageManager::Apk->runtimeLibrariesFor($io, ['/path/to/foo.so']),
+        );
+        self::assertStringContainsString('libc.musl-x86_64.so.1 is a core system library, skipping', $io->getOutput());
     }
 
     public function testApkRuntimeLibrariesFailsWhenScanelfFails(): void
@@ -113,7 +125,7 @@ final class PackageManagerTest extends TestCase
         $io = new BufferIO(verbosity: OutputInterface::VERBOSITY_VERBOSE);
 
         self::assertSame(
-            ['libfoo1', 'libc6'],
+            ['libfoo1'],
             PackageManager::Apt->runtimeLibrariesFor($io, ['/path/to/foo.so']),
         );
 
@@ -123,6 +135,18 @@ final class PackageManagerTest extends TestCase
             $output,
         );
         self::assertStringContainsString('/fake/lib64/ld-fake.so.2 is not provided by an apt package, skipping', $output);
+    }
+
+    public function testAptRuntimeLibrariesSkipCoreSystemLibraries(): void
+    {
+        $this->useFakeBinaries(self::FAKE_APT_PATH . 'packages-installed');
+        $io = new BufferIO(verbosity: OutputInterface::VERBOSITY_VERBOSE);
+
+        self::assertNotContains(
+            'libc6',
+            PackageManager::Apt->runtimeLibrariesFor($io, ['/path/to/foo.so']),
+        );
+        self::assertStringContainsString('/fake/lib/libc.so.6 is a core system library, skipping', $io->getOutput());
     }
 
     public function testAptRuntimeLibrariesFailsWhenLddFails(): void

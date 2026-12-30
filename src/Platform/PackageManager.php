@@ -22,6 +22,7 @@ use function array_values;
 use function basename;
 use function explode;
 use function file_exists;
+use function fnmatch;
 use function implode;
 use function Safe\preg_match;
 use function Safe\preg_match_all;
@@ -44,6 +45,21 @@ enum PackageManager: string
 
     private const APK_VIRTUAL_PACKAGE         = '.php-pie-deps';
     private const APK_RUNTIME_VIRTUAL_PACKAGE = '.php-pie-runtime-deps';
+
+    private const CORE_SYSTEM_LIBRARY_PATTERNS = [
+        'libc.so.*',
+        'libm.so.*',
+        'libpthread.so.*',
+        'libdl.so.*',
+        'librt.so.*',
+        'libresolv.so.*',
+        'libutil.so.*',
+        'ld-linux*',
+        'libc.musl-*',
+        'ld-musl-*',
+        'libgcc_s.so.*',
+        'libstdc++.so.*',
+    ];
 
     public static function detect(): self|null
     {
@@ -119,6 +135,11 @@ enum PackageManager: string
             );
 
             foreach ($needed as $library) {
+                if (self::isCoreSystemLibrary($library)) {
+                    $io->writeError(sprintf('  %s is a core system library, skipping', $library), true, IOInterface::VERBOSE);
+                    continue;
+                }
+
                 $keepable = $this->keepableLibrary($io, $library);
 
                 if ($keepable === null) {
@@ -130,6 +151,17 @@ enum PackageManager: string
         }
 
         return array_values(array_unique($runtimeLibraries));
+    }
+
+    private static function isCoreSystemLibrary(string $library): bool
+    {
+        foreach (self::CORE_SYSTEM_LIBRARY_PATTERNS as $pattern) {
+            if (fnmatch($pattern, basename($library))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

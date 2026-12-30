@@ -10,6 +10,9 @@ case "$*" in
   "info -e so:libfoo.so.1")
     echo "libfoo"
     ;;
+  "info -e so:libc.musl-x86_64.so.1")
+    echo "musl"
+    ;;
   *)
     exit 1
     ;;
