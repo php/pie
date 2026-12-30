@@ -99,6 +99,10 @@ RUN mkdir -p /opt/php \
 ENV PATH="$PATH:/opt/php/bin"
 COPY --from=build_pie_phar /app/pie.phar /usr/local/bin/pie
 RUN pie install -v --auto-install-system-dependencies --force php/sodium
+RUN pie cleanup -v \
+    && php -d extension=sodium -m | grep -q '^sodium$' \
+    && ! dpkg -s libsodium-dev \
+    && dpkg -s make
 
 FROM alpine_base AS test_pie_installs_system_deps_on_alpine
 RUN apk add php php-phar php-mbstring php-iconv php-openssl bzip2-dev libbz2 build-base autoconf bison re2c libtool php85-dev
