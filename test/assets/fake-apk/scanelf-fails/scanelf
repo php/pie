@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+
+echo "scanelf: could not read file" >&2
+exit 1
