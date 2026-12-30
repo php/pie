@@ -11,6 +11,7 @@ use Composer\Package\CompletePackage;
 use Composer\Package\Dumper\ArrayDumper;
 use Composer\Util\Platform as ComposerPlatform;
 use Php\Pie\ComposerIntegration\ComposerIntegrationHandler;
+use Php\Pie\ComposerIntegration\ComposerRunFailed;
 use Php\Pie\ComposerIntegration\InstalledJsonMetadata;
 use Php\Pie\ComposerIntegration\PieComposerFactory;
 use Php\Pie\ComposerIntegration\PieComposerRequest;
@@ -152,6 +153,58 @@ final class ComposerIntegrationHandlerTest extends IsolatedWorkingDirectoryTestC
             $output,
         );
         self::assertStringNotContainsString('is already installed and verified', $output);
+    }
+
+    public function testForceReinstallsTheRequestedPackageEvenWhenAlreadyVerified(): void
+    {
+        PieJsonEditor::fromTargetPlatform($this->targetPlatform)
+            ->ensureExists()
+            ->addRequire(self::PACKAGE_NAME, self::VERSION_CURRENT);
+        $this->setUpInstalledJson(self::VERSION_CURRENT);
+        $this->setUpLockFile();
+
+        $composer = $this->makeComposer(self::VERSION_CURRENT);
+
+        try {
+            $this->handler->runInstall([$this->makeResolvedRequest(self::VERSION_CURRENT)], $composer, $this->targetPlatform, true, false);
+        } catch (ComposerRunFailed) {
+        }
+
+        $output = $this->capturedOutput->fetch();
+        self::assertStringContainsString(
+            'Package status of ' . self::PACKAGE_NAME . ' (' . self::EXTENSION_NAME . ') is not yet verified, adding to install candidates',
+            $output,
+        );
+        self::assertStringNotContainsString('is already installed and verified', $output);
+    }
+
+    public function testForceOnlyReinstallsRequestedPackagesAndLeavesOtherInstalledPackagesAlone(): void
+    {
+        PieJsonEditor::fromTargetPlatform($this->targetPlatform)
+            ->ensureExists()
+            ->addRequire(self::PACKAGE_NAME, self::VERSION_CURRENT);
+        $this->setUpInstalledJson(self::VERSION_CURRENT);
+        $this->setUpLockFile();
+
+        $composer = $this->makeComposer(self::VERSION_CURRENT);
+
+        $otherPackageName = 'asgrim/pie_test_package_that_does_not_exist';
+        $otherPackage     = new ResolvedPackageRequest(
+            Package::fromComposerCompletePackage(new CompletePackage($otherPackageName, '1.0.0.0', '1.0.0')),
+            new RequestedPackageAndVersion($otherPackageName, '1.0.0'),
+        );
+
+        try {
+            $this->handler->runInstall([$otherPackage], $composer, $this->targetPlatform, true, false);
+        } catch (ComposerRunFailed) {
+        }
+
+        $output = $this->capturedOutput->fetch();
+        self::assertStringContainsString(
+            self::PACKAGE_NAME . ' (' . self::EXTENSION_NAME . ') is already installed and verified',
+            $output,
+        );
+        self::assertStringNotContainsString('Package status of ' . self::PACKAGE_NAME, $output);
     }
 
     public function testRunInstallWithNoResolvedPackagesTreatsLockedPackagesAsExtensionNames(): void

@@ -17,6 +17,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 use function Safe\touch;
 use function Safe\unlink;
+use function substr_count;
 
 use const DIRECTORY_SEPARATOR;
 
@@ -99,7 +100,8 @@ final class CleanupCommandTest extends IsolatedWorkingDirectoryTestCase
         self::assertStringContainsString('Extension ' . $this->extension . ' needs: test-runtime-for-foo.so', $output);
         self::assertStringContainsString('Running: echo "fake keeping test-runtime-for-foo.so"', $output);
         self::assertStringContainsString('Running: echo "fake removing libfoo-dev, make"', $output);
-        self::assertDoesNotMatchRegularExpression('/^"fake keeping/m', $output);
+        self::assertSame(1, substr_count($output, 'fake keeping test-runtime-for-foo.so'));
+        self::assertSame(1, substr_count($output, 'fake removing libfoo-dev, make'));
     }
 
     public function testVeryVerboseCleanupShowsTheOutputOfTheCommandsRun(): void
@@ -112,8 +114,8 @@ final class CleanupCommandTest extends IsolatedWorkingDirectoryTestCase
         );
 
         $output = $io->getOutput();
-        self::assertMatchesRegularExpression('/^"fake keeping test-runtime-for-foo.so"$/m', $output);
-        self::assertMatchesRegularExpression('/^"fake removing libfoo-dev, make"$/m', $output);
+        self::assertSame(2, substr_count($output, 'fake keeping test-runtime-for-foo.so'));
+        self::assertSame(2, substr_count($output, 'fake removing libfoo-dev, make'));
     }
 
     public function testCleanupSkipsTrackedExtensionsThatNoLongerExist(): void

@@ -134,7 +134,10 @@ class ComposerIntegrationHandler
                 $status->description(),
             ), verbosity: IOInterface::VERY_VERBOSE);
 
-            if ($status->isVerified() && ! $forceInstallPackageVersion) {
+            $forceReinstall = $forceInstallPackageVersion
+                && ($resolvedPackageByName === [] || isset($resolvedPackageByName[$localRepoPackage->getName()]));
+
+            if ($status->isVerified() && ! $forceReinstall) {
                 if ($installFromLock) {
                     $lockedRepo    = $composer->getLocker()->getLockedRepository();
                     $lockedPackage = $lockedRepo->findPackage($localRepoPackage->getName(), '*');
