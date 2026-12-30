@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+case "$*" in
+  "--search /fake/lib/libfoo.so.1")
+    echo "libfoo1:amd64: /fake/lib/libfoo.so.1"
+    ;;
+  "--search /fake/lib/libc.so.6")
+    echo "libc6:amd64: /fake/lib/libc.so.6"
+    ;;
+  *)
+    echo "dpkg-query: no path found matching pattern ${*: -1}" >&2
+    exit 1
+    ;;
+esac

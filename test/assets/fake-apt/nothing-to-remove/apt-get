@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+case "$*" in
+  "-s autoremove")
+    ;;
+  "-s purge --auto-remove libfoo-dev make")
+    echo "Package 'libfoo-dev' is not installed, so not removed"
+    echo "Package 'make' is not installed, so not removed"
+    ;;
+  *)
+    exit 100
+    ;;
+esac

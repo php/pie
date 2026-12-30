@@ -22,6 +22,7 @@ use const PATH_SEPARATOR;
 final class PackageManagerTest extends TestCase
 {
     private const FAKE_APK_PATH = __DIR__ . '/../../assets/fake-apk/';
+    private const FAKE_APT_PATH = __DIR__ . '/../../assets/fake-apt/';
 
     /** @var array<array-key, mixed> */
     private array $oldEnv;
@@ -38,7 +39,7 @@ final class PackageManagerTest extends TestCase
 
     public function testApkInstallCommandKeepsExistingVirtualPackageDependencies(): void
     {
-        $this->useFakeApk('virtual-packages-installed');
+        $this->useFakeBinaries(self::FAKE_APK_PATH . 'virtual-packages-installed');
 
         self::assertSame(
             ['apk', 'add', '--no-cache', '--virtual', '.php-pie-deps', 'libfoo-dev', 'make', 'libbar-dev', 'libnew-dev'],
@@ -48,7 +49,7 @@ final class PackageManagerTest extends TestCase
 
     public function testApkKeepCommandKeepsExistingRuntimeDependencies(): void
     {
-        $this->useFakeApk('virtual-packages-installed');
+        $this->useFakeBinaries(self::FAKE_APK_PATH . 'virtual-packages-installed');
 
         self::assertSame(
             ['apk', 'add', '--no-cache', '--virtual', '.php-pie-runtime-deps', 'so:libexisting.so.1', 'so:libnew.so.1'],
@@ -58,7 +59,7 @@ final class PackageManagerTest extends TestCase
 
     public function testApkRemoveCommandRebuildsVirtualPackageWithUntrackedDependencies(): void
     {
-        $this->useFakeApk('virtual-packages-installed');
+        $this->useFakeBinaries(self::FAKE_APK_PATH . 'virtual-packages-installed');
 
         self::assertSame(
             ['apk', 'add', '--no-cache', '--virtual', '.php-pie-deps', 'libbar-dev'],
@@ -68,7 +69,7 @@ final class PackageManagerTest extends TestCase
 
     public function testApkRemoveCommandDeletesVirtualPackageWhenNothingIsLeft(): void
     {
-        $this->useFakeApk('virtual-packages-installed');
+        $this->useFakeBinaries(self::FAKE_APK_PATH . 'virtual-packages-installed');
 
         self::assertSame(
             ['apk', 'del', '--no-cache', '.php-pie-deps'],
@@ -78,14 +79,14 @@ final class PackageManagerTest extends TestCase
 
     public function testApkRemoveCommandDoesNothingWhenVirtualPackageIsNotInstalled(): void
     {
-        $this->useFakeApk('virtual-packages-not-installed');
+        $this->useFakeBinaries(self::FAKE_APK_PATH . 'virtual-packages-not-installed');
 
         self::assertNull(PackageManager::Apk->removeCommand(['libfoo-dev', 'make']));
     }
 
     public function testApkRuntimeLibrariesOnlyIncludeLibrariesProvidedByApkPackages(): void
     {
-        $this->useFakeApk('virtual-packages-installed');
+        $this->useFakeBinaries(self::FAKE_APK_PATH . 'virtual-packages-installed');
         $io = new BufferIO(verbosity: OutputInterface::VERBOSITY_VERBOSE);
 
         self::assertSame(
@@ -100,14 +101,57 @@ final class PackageManagerTest extends TestCase
 
     public function testApkRuntimeLibrariesFailsWhenScanelfFails(): void
     {
-        $this->useFakeApk('scanelf-fails');
+        $this->useFakeBinaries(self::FAKE_APK_PATH . 'scanelf-fails');
 
         $this->expectException(ProcessFailedException::class);
         PackageManager::Apk->runtimeLibrariesFor(new BufferIO(), ['/path/to/foo.so']);
     }
 
-    private function useFakeApk(string $scenario): void
+    public function testAptRuntimeLibrariesOnlyIncludePackagesOwningTheLibraries(): void
     {
-        $_ENV['PATH'] = realpath(self::FAKE_APK_PATH . $scenario) . PATH_SEPARATOR . getenv('PATH');
+        $this->useFakeBinaries(self::FAKE_APT_PATH . 'packages-installed');
+        $io = new BufferIO(verbosity: OutputInterface::VERBOSITY_VERBOSE);
+
+        self::assertSame(
+            ['libfoo1', 'libc6'],
+            PackageManager::Apt->runtimeLibrariesFor($io, ['/path/to/foo.so']),
+        );
+
+        $output = $io->getOutput();
+        self::assertStringContainsString(
+            'Extension /path/to/foo.so needs: /fake/lib/libfoo.so.1, /fake/lib/libc.so.6, /fake/lib64/ld-fake.so.2',
+            $output,
+        );
+        self::assertStringContainsString('/fake/lib64/ld-fake.so.2 is not provided by an apt package, skipping', $output);
+    }
+
+    public function testAptRuntimeLibrariesFailsWhenLddFails(): void
+    {
+        $this->useFakeBinaries(self::FAKE_APT_PATH . 'ldd-fails');
+
+        $this->expectException(ProcessFailedException::class);
+        PackageManager::Apt->runtimeLibrariesFor(new BufferIO(), ['/path/to/foo.so']);
+    }
+
+    public function testAptRemoveCommandOnlyPurgesPackagesOrphanedByRemovingTrackedPackages(): void
+    {
+        $this->useFakeBinaries(self::FAKE_APT_PATH . 'packages-installed');
+
+        self::assertSame(
+            ['apt-get', 'purge', '-y', 'libfoo-dev', 'make', 'libfoo-common'],
+            PackageManager::Apt->removeCommand(['libfoo-dev', 'make']),
+        );
+    }
+
+    public function testAptRemoveCommandDoesNothingWhenNothingWouldBeRemoved(): void
+    {
+        $this->useFakeBinaries(self::FAKE_APT_PATH . 'nothing-to-remove');
+
+        self::assertNull(PackageManager::Apt->removeCommand(['libfoo-dev', 'make']));
+    }
+
+    private function useFakeBinaries(string $path): void
+    {
+        $_ENV['PATH'] = realpath($path) . PATH_SEPARATOR . getenv('PATH');
     }
 }

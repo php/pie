@@ -21,7 +21,11 @@ use function array_unshift;
 use function array_values;
 use function basename;
 use function explode;
+use function file_exists;
 use function implode;
+use function Safe\preg_match;
+use function Safe\preg_match_all;
+use function Safe\realpath;
 use function sprintf;
 use function trim;
 
@@ -86,7 +90,7 @@ enum PackageManager: string
 
     public function supportsCleanup(): bool
     {
-        return $this === self::Test || $this === self::Apk;
+        return $this === self::Test || $this === self::Apk || $this === self::Apt;
     }
 
     /**
@@ -104,6 +108,7 @@ enum PackageManager: string
             $needed = match ($this) {
                 self::Test => ['test-runtime-for-' . basename($extension)],
                 self::Apk => self::apkSonamesNeededBy($extension),
+                self::Apt => self::aptLibraryPathsNeededBy($extension),
                 default => throw new RuntimeException(sprintf('Finding runtime libraries with %s is not yet supported', $this->value)),
             };
 
@@ -141,16 +146,72 @@ enum PackageManager: string
     }
 
     /**
+     * @return list<non-empty-string>
+     *
+     * @throws ProcessFailedException
+     */
+    private static function aptLibraryPathsNeededBy(string $extension): array
+    {
+        $paths = [];
+
+        foreach (explode("\n", Process::run(['ldd', $extension])) as $line) {
+            if (! preg_match('#^\s*(?:\S+\s+=>\s+)?(/\S+)\s+\(#', $line, $matches)) {
+                continue;
+            }
+
+            $paths[] = $matches[1];
+        }
+
+        return $paths;
+    }
+
+    /**
      * @param non-empty-string $library
      *
      * @return non-empty-string|null
      */
     private function keepableLibrary(IOInterface $io, string $library): string|null
     {
-        if ($this !== self::Apk) {
-            return $library;
+        return match ($this) {
+            self::Apk => self::apkKeepableLibrary($io, $library),
+            self::Apt => self::aptKeepableLibrary($io, $library),
+            default => $library,
+        };
+    }
+
+    /**
+     * @param non-empty-string $libraryPath
+     *
+     * @return non-empty-string|null
+     */
+    private static function aptKeepableLibrary(IOInterface $io, string $libraryPath): string|null
+    {
+        try {
+            $owners = Process::run([
+                'dpkg-query',
+                '--search',
+                file_exists($libraryPath) ? realpath($libraryPath) : $libraryPath,
+            ]);
+        } catch (ProcessFailedException) {
+            $owners = '';
         }
 
+        if (! preg_match('#^([^:\s]+)(?::[^:\s]+)?: /#m', $owners, $matches)) {
+            $io->writeError(sprintf('  %s is not provided by an apt package, skipping', $libraryPath), true, IOInterface::VERBOSE);
+
+            return null;
+        }
+
+        return $matches[1];
+    }
+
+    /**
+     * @param non-empty-string $library
+     *
+     * @return non-empty-string|null
+     */
+    private static function apkKeepableLibrary(IOInterface $io, string $library): string|null
+    {
         try {
             Process::run(['apk', 'info', '-e', 'so:' . $library]);
         } catch (ProcessFailedException) {
@@ -172,6 +233,7 @@ enum PackageManager: string
         return match ($this) {
             self::Test => ['echo', '"fake keeping ' . implode(', ', $packages) . '"'],
             self::Apk => $this->installCommand($packages, self::APK_RUNTIME_VIRTUAL_PACKAGE),
+            self::Apt => ['apt-mark', 'manual', ...$packages],
             default => throw new RuntimeException(sprintf('Keeping packages with %s is not yet supported', $this->value)),
         };
     }
@@ -183,14 +245,48 @@ enum PackageManager: string
      */
     public function removeCommand(array $packages): array|null
     {
-        if ($this === self::Test) {
-            return ['echo', '"fake removing ' . implode(', ', $packages) . '"'];
-        }
+        return match ($this) {
+            self::Test => ['echo', '"fake removing ' . implode(', ', $packages) . '"'],
+            self::Apk => self::apkRemoveCommand($packages),
+            self::Apt => self::aptRemoveCommand($packages),
+            default => throw new RuntimeException(sprintf('Removing packages with %s is not yet supported', $this->value)),
+        };
+    }
 
-        if ($this !== self::Apk) {
-            throw new RuntimeException(sprintf('Removing packages with %s is not yet supported', $this->value));
-        }
+    /**
+     * @param list<string> $packages
+     *
+     * @return list<string>|null
+     */
+    private static function aptRemoveCommand(array $packages): array|null
+    {
+        $alreadyRemovable = self::aptSimulatedRemovals(['apt-get', '-s', 'autoremove']);
+        $wouldBeRemoved   = self::aptSimulatedRemovals(['apt-get', '-s', 'purge', '--auto-remove', ...$packages]);
 
+        $toPurge = array_values(array_diff($wouldBeRemoved, $alreadyRemovable));
+
+        return $toPurge === [] ? null : ['apt-get', 'purge', '-y', ...$toPurge];
+    }
+
+    /**
+     * @param list<string> $simulateCommand
+     *
+     * @return list<string>
+     */
+    private static function aptSimulatedRemovals(array $simulateCommand): array
+    {
+        preg_match_all('/^(?:Remv|Purg) (\S+)/m', Process::run($simulateCommand), $matches);
+
+        return $matches[1];
+    }
+
+    /**
+     * @param list<string> $packages
+     *
+     * @return list<string>|null
+     */
+    private static function apkRemoveCommand(array $packages): array|null
+    {
         $dependencies = self::apkVirtualPackageDependencies(self::APK_VIRTUAL_PACKAGE);
         if ($dependencies === null) {
             return null;

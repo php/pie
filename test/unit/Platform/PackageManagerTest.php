@@ -67,6 +67,10 @@ final class PackageManagerTest extends TestCase
             ['apk', 'add', '--no-cache', '--virtual', '.php-pie-runtime-deps', 'a', 'b'],
             PackageManager::Apk->keepCommand(['a', 'b']),
         );
+        self::assertSame(
+            ['apt-mark', 'manual', 'a', 'b'],
+            PackageManager::Apt->keepCommand(['a', 'b']),
+        );
     }
 
     public function testKeepRunsTheKeepCommand(): void
