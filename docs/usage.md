@@ -473,6 +473,28 @@ the `PIE_DISABLE_STRIP_DEBUG=1` environment variable, otherwise `gdb` won't get
 any debug symbols. Pre-packaged binaries and builds on non-Linux operating
 systems are not stripped.
 
+### Cleaning up packages installed by PIE (from PIE 1.7+)
+
+PIE 1.7 introduces a `pie cleanup` command, which is especially useful for
+Dockerfile builds to help clean out build time assets that PIE needs to build
+an extension. PIE will track installation of build tools and system libraries,
+and when you run `pie cleanup`, it will check what runtime libraries the
+extensions needs, keep them, and throw away any build tooling and development
+libraries that are not needed at runtime. PIE will only remove packages that
+it installed itself (they are tracked in a "PIE mess" file when it installs).
+At the moment, `pie cleanup` only supports APK (Alpine) and Apt (Debian/Ubuntu).
+
+```bash
+$ pie cleanup -v
+🥧 PHP Installer for Extensions (PIE) 1.7.0, from The PHP Foundation
+Extension /usr/lib/php85/modules/sodium.so needs: libsodium.so.26, libc.musl-x86_64.so.1
+  libc.musl-x86_64.so.1 is a core system library, skipping
+Running: apk add --no-cache --virtual .php-pie-runtime-deps so:libsodium.so.26
+Running: apk del --no-cache .php-pie-deps
+Removed packages installed by PIE: libsodium-dev
+Kept runtime libraries: so:libsodium.so.26
+```
+
 ## Check and install missing extensions for your project
 
 You can use `pie install` when in a PHP project working directory to check the
