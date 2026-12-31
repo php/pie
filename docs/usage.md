@@ -103,6 +103,66 @@ CMD ["php", "-r", "example_pie_extension_test();"]
 If the extension you would like to install needs additional libraries or other
 dependencies, then these must be installed beforehand too.
 
+#### Minimal Dockerfile builds
+
+This section will help point you to the smallest final image build, although
+this is just for information, and not recommendation or endorsement - there is
+always more than way to do things! Note that some of these features, such as the
+`pie cleanup` command, requires PIE 1.7+.
+
+ - Put your PIE installation on a single `RUN` statement, and ideally all
+   required extensions into a single `pie install` invocation.
+ - Run `apt-get update` before - PIE will not do this for you
+ - Use PIE 1.7+ which will strip debug symbols by default on Linux systems,
+   resulting in a smaller built `.so` file from sources
+ - Use `--no-cache` flag, which sets the Composer cache dir to `/dev/null` to
+   avoid having to clear the Composer cache with `composer clear-cache`
+ - Use `--auto-install-build-tools` and `--auto-install-system-dependencies` to
+   allow PIE to automatically install build tools and system dependencies
+   where possible (not all extensions have defined the system dependencies yet!)
+ - Use `pie cleanup` once all `pie install` commands are run
+ - Use a cache mount for `apt` package manager caching
+ - PIE automatically removes the `vendor/` directory (i.e. the extension's
+   source code) after a successful install
+
+##### Example in Alpine
+
+```Dockerfile
+FROM php:8.6-cli-alpine
+
+RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie \
+    set -eux \
+    && pie install \
+        --no-cache \
+        --auto-install-build-tools \
+        --auto-install-system-dependencies \
+        asgrim/example-pie-extension \
+        phpredis/phpredis \
+    && pie cleanup
+```
+
+##### Example in Debian
+
+```Dockerfile
+FROM php:8.6-cli
+
+RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    set -eux \
+    && export DEBIAN_FRONTEND=noninteractive \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && pie install \
+        --no-cache \
+        --auto-install-build-tools \
+        --auto-install-system-dependencies \
+        asgrim/example-pie-extension \
+        phpredis/phpredis \
+    && pie cleanup \
+    && apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false unzip
+```
+
 ### Executable PIE
 
 Whilst we recommend using the PHAR, as of 1.4.0 an executable (binary) version
