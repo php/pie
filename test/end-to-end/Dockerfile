@@ -4,7 +4,7 @@ FROM fedora:44 AS fedora_base
 FROM ubuntu:26.04 AS ubuntu_base
 FROM ubuntu:22.04 AS ubuntu_2204_base
 FROM debian:trixie AS debian_trixie_base
-FROM homebrew/brew:4.6.20 AS homebrew_base
+FROM ghcr.io/homebrew/brew:4.6.20 AS homebrew_base
 FROM redhat/ubi9-minimal:9.8 AS ubi9_base
 
 FROM box_base AS build_pie_phar
