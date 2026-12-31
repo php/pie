@@ -12,4 +12,6 @@ final class Emoji
     public const PROHIBITED      = '🚫';
     public const CROSS           = '❌';
     public const INFO            = 'ℹ️ ';
+    public const COMPUTER        = '💻';
+    public const STAR            = '⭐';
 }

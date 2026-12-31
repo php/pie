@@ -271,7 +271,7 @@ final class InstallExtensionsForProjectCommandTest extends TestCase
         $this->composerFactoryForProject->method('composer')->willReturn($composer);
 
         $this->findMatchingPackages->method('byProvider')->willReturn([
-            ['name' => 'vendor1/foobar', 'description' => 'The official foobar implementation'],
+            ['name' => 'vendor1/foobar', 'description' => 'The official foobar implementation', 'downloads' => 147429, 'favers' => 10218],
             ['name' => 'vendor2/afoobar', 'description' => 'An improved async foobar extension'],
         ]);
 
@@ -294,7 +294,7 @@ final class InstallExtensionsForProjectCommandTest extends TestCase
         self::assertStringContainsString('requires: ext-standard:* ✅ Already installed', $outputString);
         self::assertStringContainsString('requires: ext-foobar:^1.2 🚫 Missing', $outputString);
         self::assertStringContainsString('No package selections were made for ext-foobar; you MUST specify a package selection', $outputString);
-        self::assertStringContainsString('--select=foobar=vendor1/foobar', $outputString);
+        self::assertStringContainsString('--select=foobar=vendor1/foobar (💻 147,429 downloads, ⭐ 10,218 stars)', $outputString);
         self::assertStringContainsString('--select=foobar=vendor2/afoobar', $outputString);
     }
 

@@ -28,7 +28,10 @@ final class SearchCommandTest extends TestCase
         $outputString = $this->commandTester->getDisplay();
         self::assertStringContainsString('asgrim/example-pie-extension', $outputString);
         self::assertStringContainsString('Example PIE extension', $outputString);
-        self::assertStringContainsString('provides extension: example_pie_extension', $outputString);
+        self::assertMatchesRegularExpression(
+            '#asgrim/example-pie-extension \(💻 [\d,]+ downloads, ⭐ [\d,]+ stars, provides extension: example_pie_extension\): Example PIE extension#u',
+            $outputString,
+        );
     }
 
     public function testSearchWithNoMatchesReturnsSuccessWithMessage(): void

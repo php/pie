@@ -17,10 +17,8 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Webmozart\Assert\Assert;
 
-use function array_key_exists;
 use function count;
 use function implode;
-use function is_string;
 use function sprintf;
 
 #[AsCommand(
@@ -88,9 +86,7 @@ final class SearchCommand extends Command
             $this->io->write(sprintf(
                 ' - <info>%s</info>%s: %s',
                 $match['name'],
-                array_key_exists('extension-name', $match) && is_string($match['extension-name'])
-                    ? ' (provides extension: ' . $match['extension-name'] . ')'
-                    : '',
+                FindMatchingPackages::formatMatchDetails($match),
                 $match['description'] ?? 'no description available',
             ));
         }

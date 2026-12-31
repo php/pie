@@ -152,6 +152,37 @@ final class SelectPackageForExtensionTest extends TestCase
         self::assertSame('^1.0', $result->version);
     }
 
+    public function testInteractiveOptionsIncludeDownloadsAndStarsWhenProvided(): void
+    {
+        $this->findMatchingPackages->method('byProvider')->willReturn([
+            ['name' => 'vendor/foobar', 'description' => 'The best foobar extension', 'downloads' => 147429, 'favers' => 10218],
+            ['name' => 'other/foobar', 'description' => null],
+        ]);
+
+        $io = $this->createMock(IOInterface::class);
+        $io->expects(self::once())
+            ->method('select')
+            ->with(
+                self::anything(),
+                [
+                    'None',
+                    'vendor/foobar (💻 147,429 downloads, ⭐ 10,218 stars): The best foobar extension',
+                    'other/foobar: no description available',
+                ],
+            )
+            ->willReturn('0');
+
+        $service = new SelectPackageForExtension($this->findMatchingPackages, $io);
+
+        $service(
+            $this->extension,
+            '^1.0',
+            ExtensionToPackageSelections::fromArrayMap([]),
+            $this->pieComposer,
+            true,
+        );
+    }
+
     public function testInteractiveUserSelectsNothingReturnsNull(): void
     {
         $this->findMatchingPackages->method('byProvider')->willReturn($this->matches);

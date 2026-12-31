@@ -72,7 +72,12 @@ class SelectPackageForExtension
             array_merge(
                 ['None'],
                 array_map(
-                    static fn (array $match): string => sprintf('%s: %s', $match['name'], $match['description'] ?? 'no description available'),
+                    static fn (array $match): string => sprintf(
+                        '%s%s: %s',
+                        $match['name'],
+                        FindMatchingPackages::formatMatchDetails($match),
+                        $match['description'] ?? 'no description available',
+                    ),
                     $matches,
                 ),
             ),

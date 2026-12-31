@@ -219,7 +219,7 @@ You are running PHP 8.5.10
 Target PHP installation: 8.5.10 nts, on Linux/OSX/etc x86_64 (from /usr/bin/php8.5)
 
 Found 1 package(s) matching "xdebug":
- - xdebug/xdebug (provides extension: xdebug): Xdebug is a debugging and productivity extension for PHP
+ - xdebug/xdebug (💻 641,694 downloads, ⭐ 3,424 stars, provides extension: xdebug): Xdebug is a debugging and productivity extension for PHP
 ```
 
 Once you know the extension name, you can install it with:
@@ -482,7 +482,7 @@ requires: ext-example_pie_extension:^2.0 🚫 Missing
 
 The following packages may be suitable, which would you like to install: 
   [0] None
-  [1] asgrim/example-pie-extension: Example PIE extension
+  [1] asgrim/example-pie-extension (💻 646,412 downloads, ⭐ 2 stars): Example PIE extension
  > 1
   example_pie_extension> You are running PHP 8.5.0
   example_pie_extension> Target PHP installation: 8.5.0 nts, on Linux/OSX/etc x86_64 (from /usr/local/bin/php)

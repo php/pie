@@ -713,9 +713,7 @@ final class CommandHelper
                         $io->write(sprintf(
                             ' - %s%s: %s',
                             $match['name'],
-                            array_key_exists('extension-name', $match) && is_string($match['extension-name'])
-                                ? ' (provides extension: ' . $match['extension-name'] . ')'
-                                : '',
+                            FindMatchingPackages::formatMatchDetails($match),
                             $match['description'] ?? 'no description available',
                         ));
                     },
