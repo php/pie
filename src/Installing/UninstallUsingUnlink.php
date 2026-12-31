@@ -13,6 +13,7 @@ use Php\Pie\File\Sudo;
 use Php\Pie\File\SudoUnlink;
 use Php\Pie\Platform\OperatingSystem;
 use Php\Pie\Platform\TargetPlatform;
+use Php\Pie\SelfManage\PieMess;
 use Php\Pie\Util\Process;
 use RuntimeException;
 
@@ -25,6 +26,10 @@ use const DIRECTORY_SEPARATOR;
 /** @internal This is not public API for PIE, so should not be depended upon unless you accept the risk of BC breaks */
 class UninstallUsingUnlink implements Uninstall
 {
+    public function __construct(private readonly PieMess $pieMess)
+    {
+    }
+
     public function __invoke(TargetPlatform $targetPlatform, Package $package): BinaryFile
     {
         $pieMetadata           = $package->installedJsonMetadata();
@@ -67,6 +72,8 @@ class UninstallUsingUnlink implements Uninstall
 
             // Removal worked, bail out
             if (! file_exists($expectedBinaryFile->filePath)) {
+                $this->pieMess->forgetExtension($expectedBinaryFile->filePath);
+
                 return $expectedBinaryFile;
             }
         }
@@ -76,6 +83,8 @@ class UninstallUsingUnlink implements Uninstall
         } catch (FailedToUnlinkFile $failedToUnlinkFile) {
             throw FailedToRemoveExtension::withFilename($expectedBinaryFile, $failedToUnlinkFile);
         }
+
+        $this->pieMess->forgetExtension($expectedBinaryFile->filePath);
 
         return $expectedBinaryFile;
     }

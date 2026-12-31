@@ -1,0 +1,25 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/php/pie/main/resources/pie-mess-schema.json",
+    "title": "PIE mess tracking file schema",
+    "description": "Schema for the file PIE uses to track what it has installed on the system, so it can be cleaned up later",
+    "type": "object",
+    "properties": {
+        "system_packages": {
+            "type": "object",
+            "description": "OS packages PIE asked the package manager to install, keyed by package manager",
+            "patternProperties": {
+                "^.+$": {
+                    "type": "array",
+                    "items": {"type": "string", "minLength": 1}
+                }
+            },
+            "additionalProperties": false
+        },
+        "extensions": {
+            "type": "array",
+            "description": "Absolute paths of the extension binaries PIE has installed",
+            "items": {"type": "string", "minLength": 1}
+        }
+    }
+}

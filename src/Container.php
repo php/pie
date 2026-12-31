@@ -17,6 +17,7 @@ use Php\Pie\Building\WindowsBuild;
 use Php\Pie\Command\ArgvInput;
 use Php\Pie\Command\BuildCommand;
 use Php\Pie\Command\CheckBuildToolsCommand;
+use Php\Pie\Command\CleanupCommand;
 use Php\Pie\Command\DownloadCommand;
 use Php\Pie\Command\InfoCommand;
 use Php\Pie\Command\InstallCommand;
@@ -47,6 +48,7 @@ use Php\Pie\Installing\UnixInstall;
 use Php\Pie\Installing\WindowsInstall;
 use Php\Pie\Platform\PackageManager;
 use Php\Pie\SelfManage\BuildTools\CheckAllBuildTools;
+use Php\Pie\SelfManage\PieMess;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Console\ConsoleEvents;
@@ -132,6 +134,7 @@ final class Container
         $container->singleton(SelfVerifyCommand::class);
         $container->singleton(InstallExtensionsForProjectCommand::class);
         $container->singleton(CheckBuildToolsCommand::class);
+        $container->singleton(CleanupCommand::class);
 
         $container->singleton(IOInterface::class, static function (ContainerInterface $container): IOInterface {
             return new ConsoleIO(
@@ -211,9 +214,16 @@ final class Container
         );
 
         $container->singleton(
+            PieMess::class,
+            static function (): PieMess {
+                return new PieMess(Platform::getPieBaseWorkingDirectory());
+            },
+        );
+
+        $container->singleton(
             CheckAllBuildTools::class,
-            static function (): CheckAllBuildTools {
-                return CheckAllBuildTools::buildToolsFactory();
+            static function (ContainerInterface $container): CheckAllBuildTools {
+                return CheckAllBuildTools::buildToolsFactory($container);
             },
         );
 

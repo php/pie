@@ -18,6 +18,7 @@ COPY --from=build_pie_phar /app/pie.phar /usr/local/bin/pie
 RUN pie install --auto-install-build-tools -v asgrim/example-pie-extension:2.0.5
 RUN apk del .php-pie-deps
 RUN pie show
+RUN pie install --auto-install-build-tools --auto-install-system-dependencies --force -v php/sodium
 
 FROM fedora_base AS test_pie_installs_build_tools_on_fedora
 RUN dnf install -y php php-pecl-zip unzip bzip2-devel
@@ -98,11 +99,20 @@ RUN mkdir -p /opt/php \
 ENV PATH="$PATH:/opt/php/bin"
 COPY --from=build_pie_phar /app/pie.phar /usr/local/bin/pie
 RUN pie install -v --auto-install-system-dependencies --force php/sodium
+RUN pie cleanup -v \
+    && php -d extension=sodium -m | grep -q '^sodium$' \
+    && ! dpkg -s libsodium-dev \
+    && dpkg -s make
 
 FROM alpine_base AS test_pie_installs_system_deps_on_alpine
 RUN apk add php php-phar php-mbstring php-iconv php-openssl bzip2-dev libbz2 build-base autoconf bison re2c libtool php85-dev
 COPY --from=build_pie_phar /app/pie.phar /usr/local/bin/pie
 RUN pie install -v --auto-install-system-dependencies --force php/sodium
+RUN pie cleanup -v \
+    && php -m | grep -q '^sodium$' \
+    && ! apk info -e libsodium-dev \
+    && apk info -e build-base \
+    && apk info -e .php-pie-runtime-deps
 
 FROM alpine_base AS test_pie_installs_bundled_gd_against_php_with_gd_features_on_alpine
 RUN apk add php php-phar php-mbstring php-iconv php-openssl build-base autoconf libtool pkgconf php85-dev \

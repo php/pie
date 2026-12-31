@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+
+case "$*" in
+  "info --quiet --depends .php-pie-deps")
+    printf 'libfoo-dev\nmake\nlibbar-dev\n'
+    ;;
+  "info --quiet --depends .php-pie-runtime-deps")
+    printf 'so:libexisting.so.1\n'
+    ;;
+  "info -e so:libfoo.so.1")
+    echo "libfoo"
+    ;;
+  "info -e so:libc.musl-x86_64.so.1")
+    echo "musl"
+    ;;
+  *)
+    exit 1
+    ;;
+esac

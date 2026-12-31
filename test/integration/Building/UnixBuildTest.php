@@ -26,6 +26,7 @@ use Symfony\Component\Process\Process;
 use function dirname;
 
 use const PHP_BINARY;
+use const PHP_OS_FAMILY;
 
 #[CoversClass(UnixBuild::class)]
 final class UnixBuildTest extends TestCase
@@ -158,6 +159,99 @@ final class UnixBuildTest extends TestCase
                 $output,
             );
         } finally {
+            (new Process(['make', 'clean'], $downloadedPackage->extractedSourcePath))->mustRun();
+            (new Process(['phpize', '--clean'], $downloadedPackage->extractedSourcePath))->mustRun();
+        }
+    }
+
+    public function testUnixSourceBuildStripsDebugSymbolsByDefault(): void
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            self::markTestSkipped('readelf is needed to inspect debug sections');
+        }
+
+        $composerPackage = $this->createMock(CompletePackageInterface::class);
+        $composerPackage
+            ->method('getExtra')
+            ->willReturn([self::COMPOSER_PACKAGE_EXTRA_KEY => DownloadUrlMethod::ComposerDefaultDownload->value]);
+
+        $downloadedPackage = DownloadedPackage::fromPackageAndExtractedPath(
+            new Package(
+                $composerPackage,
+                ExtensionType::PhpModule,
+                ExtensionName::normaliseFromString('pie_test_ext'),
+                'pie_test_ext',
+                '0.1.0',
+                null,
+            ),
+            self::TEST_EXTENSION_PATH,
+        );
+
+        try {
+            $builtBinary = (new UnixBuild())->__invoke(
+                $downloadedPackage,
+                TargetPlatform::fromPhpBinaryPath(PhpBinaryPath::fromCurrentProcess(), null, null),
+                ['--enable-pie_test_ext'],
+                new BufferIO(),
+            );
+
+            $sections = (new Process(['readelf', '--sections', '--wide', $builtBinary->filePath]))
+                ->mustRun()
+                ->getOutput();
+
+            self::assertStringNotContainsString('.debug_', $sections);
+        } finally {
+            (new Process(['make', 'clean'], $downloadedPackage->extractedSourcePath))->mustRun();
+            (new Process(['phpize', '--clean'], $downloadedPackage->extractedSourcePath))->mustRun();
+        }
+    }
+
+    public function testUnixSourceBuildKeepsDebugSymbolsWhenStrippingIsDisabled(): void
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            self::markTestSkipped('readelf is needed to inspect debug sections');
+        }
+
+        $composerPackage = $this->createMock(CompletePackageInterface::class);
+        $composerPackage
+            ->method('getExtra')
+            ->willReturn([self::COMPOSER_PACKAGE_EXTRA_KEY => DownloadUrlMethod::ComposerDefaultDownload->value]);
+
+        $downloadedPackage = DownloadedPackage::fromPackageAndExtractedPath(
+            new Package(
+                $composerPackage,
+                ExtensionType::PhpModule,
+                ExtensionName::normaliseFromString('pie_test_ext'),
+                'pie_test_ext',
+                '0.1.0',
+                null,
+            ),
+            self::TEST_EXTENSION_PATH,
+        );
+
+        $originalDisableStripDebug = Platform::getEnv('PIE_DISABLE_STRIP_DEBUG');
+        try {
+            Platform::putEnv('PIE_DISABLE_STRIP_DEBUG', '1');
+
+            $builtBinary = (new UnixBuild())->__invoke(
+                $downloadedPackage,
+                TargetPlatform::fromPhpBinaryPath(PhpBinaryPath::fromCurrentProcess(), null, null),
+                ['--enable-pie_test_ext'],
+                new BufferIO(),
+            );
+
+            $sections = (new Process(['readelf', '--sections', '--wide', $builtBinary->filePath]))
+                ->mustRun()
+                ->getOutput();
+
+            self::assertStringContainsString('.debug_info', $sections);
+        } finally {
+            if ($originalDisableStripDebug === false) {
+                Platform::clearEnv('PIE_DISABLE_STRIP_DEBUG');
+            } else {
+                Platform::putEnv('PIE_DISABLE_STRIP_DEBUG', $originalDisableStripDebug);
+            }
+
             (new Process(['make', 'clean'], $downloadedPackage->extractedSourcePath))->mustRun();
             (new Process(['phpize', '--clean'], $downloadedPackage->extractedSourcePath))->mustRun();
         }

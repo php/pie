@@ -12,6 +12,7 @@ use Php\Pie\Downloading\DownloadedPackage;
 use Php\Pie\Downloading\DownloadUrlMethod;
 use Php\Pie\File\BinaryFile;
 use Php\Pie\Platform\MakePath;
+use Php\Pie\Platform\OperatingSystemFamily;
 use Php\Pie\Platform\TargetPhp\PhpizePath;
 use Php\Pie\Platform\TargetPlatform;
 use Php\Pie\Util\Process;
@@ -136,6 +137,13 @@ final class UnixBuild implements Build
 
         if (! file_exists($expectedSoFile)) {
             throw ExtensionBinaryNotFound::fromExpectedBinary($expectedSoFile);
+        }
+
+        if (
+            $targetPlatform->operatingSystemFamily === OperatingSystemFamily::Linux
+            && ! (bool) Platform::getEnv('PIE_DISABLE_STRIP_DEBUG')
+        ) {
+            $this->stripDebugSymbols($expectedSoFile, $io, $outputCallback);
         }
 
         $io->write(sprintf(
@@ -297,6 +305,27 @@ final class UnixBuild implements Build
             outputCallback: $outputCallback,
             env: $buildEnv,
         );
+    }
+
+    /** @param callable(SymfonyProcess::ERR|SymfonyProcess::OUT, string): void|null $outputCallback */
+    private function stripDebugSymbols(string $soFile, IOInterface $io, callable|null $outputCallback): void
+    {
+        $stripCommand = ['strip', '--strip-debug', $soFile];
+
+        $io->write(
+            '<comment>Stripping debug symbols with: ' . implode(' ', $stripCommand) . '</comment>',
+            verbosity: IOInterface::VERBOSE,
+        );
+
+        try {
+            Process::run($stripCommand, outputCallback: $outputCallback);
+        } catch (ProcessFailedException $e) {
+            $io->writeError(sprintf(
+                '<warning>Could not strip debug symbols from %s, continuing with unstripped binary: %s</warning>',
+                $soFile,
+                trim($e->getProcess()->getErrorOutput()),
+            ));
+        }
     }
 
     /** @param callable(SymfonyProcess::ERR|SymfonyProcess::OUT, string): void|null $outputCallback */

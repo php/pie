@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+case "$*" in
+  "-s autoremove")
+    echo "Remv libpreexisting-dev [1.0]"
+    ;;
+  "-s purge --auto-remove libfoo-dev make")
+    printf 'Purg libfoo-dev [1.0]\nPurg make [1.0]\nPurg libfoo-common [1.0]\nPurg libpreexisting-dev [1.0]\n'
+    ;;
+  *)
+    exit 100
+    ;;
+esac

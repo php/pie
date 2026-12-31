@@ -7,6 +7,8 @@ namespace Php\Pie\SelfManage\BuildTools;
 use Composer\IO\IOInterface;
 use Php\Pie\Platform\PackageManager;
 use Php\Pie\Platform\TargetPlatform;
+use Php\Pie\SelfManage\PieMess;
+use Psr\Container\ContainerInterface;
 use Throwable;
 
 use function array_map;
@@ -18,7 +20,7 @@ use function implode;
 /** @internal This is not public API for PIE, so should not be depended upon unless you accept the risk of BC breaks */
 class CheckAllBuildTools
 {
-    public static function buildToolsFactory(): self
+    public static function buildToolsFactory(ContainerInterface $container): self
     {
         return new self([
             new BinaryBuildToolFinder(
@@ -106,12 +108,13 @@ class CheckAllBuildTools
                     PackageManager::Brew->value => 'php',
                 ],
             ),
-        ]);
+        ], $container->get(PieMess::class));
     }
 
     /** @param list<BinaryBuildToolFinder> $buildTools */
     public function __construct(
         private readonly array $buildTools,
+        private readonly PieMess $pieMess,
     ) {
     }
 
@@ -135,7 +138,7 @@ class CheckAllBuildTools
     public function check(IOInterface $io, PackageManager|null $packageManager, TargetPlatform $targetPlatform, bool $autoInstallIfMissing): void
     {
         $io->write('<info>Checking if all build tools are installed.</info>', verbosity: IOInterface::VERBOSE);
-        /** @var list<string> $packagesToInstall */
+        /** @var list<non-empty-string> $packagesToInstall */
         $packagesToInstall = [];
         $missingTools      = [];
 
@@ -151,7 +154,7 @@ class CheckAllBuildTools
                 continue;
             }
 
-            if ($status->packageName === null) {
+            if ($status->packageName === null || $status->packageName === '') {
                 $io->writeError('<warning>Could not find package name for build tool ' . $status->toolNames . '.</warning>', verbosity: IOInterface::VERBOSE);
                 continue;
             }
@@ -200,7 +203,7 @@ class CheckAllBuildTools
         }
 
         try {
-            $packageManager->install($io, array_values(array_unique($packagesToInstall)));
+            $packageManager->install($io, array_values(array_unique($packagesToInstall)), $this->pieMess);
 
             $io->write('<info>Missing build tools have been installed.</info>');
         } catch (Throwable $throwable) {
