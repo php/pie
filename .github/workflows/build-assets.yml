@@ -33,7 +33,7 @@ jobs:
       attestations: write
     steps:
       - name: Setup PHP
-        uses: shivammathur/setup-php@2.40.0
+        uses: shivammathur/setup-php@2.41.0
         with:
           coverage: none
           tools: composer, box:4.7.x
@@ -152,7 +152,7 @@ jobs:
         run: ./spc.exe micro:combine pie.phar --output=pie-${{ runner.os }}-${{ runner.arch }}${{ runner.os == 'Windows' && '.exe' || '' }}
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@2.40.0
+        uses: shivammathur/setup-php@2.41.0
         with:
           coverage: none
           tools: composer
