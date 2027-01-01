@@ -94,10 +94,10 @@ final class ShowCommand extends Command
         );
 
         $piePackages          = $this->installedPiePackages->allPiePackages($composer);
-        $phpEnabledExtensions = $targetPlatform->phpBinaryPath->extensions();
+        $phpEnabledExtensions = $showAll || count($piePackages) > 0 ? $targetPlatform->phpBinaryPath->extensions() : [];
         $piePackagesMatched   = [];
         $rootPackageRequires  = $composer->getPackage()->getRequires();
-        $platformRepository   = PhpBinaryPathBasedPlatformRepository::forTargetPlatform($targetPlatform, $composer);
+        $platformRepository   = null;
         $extensionPath        = null;
 
         $this->io->write(sprintf(
@@ -106,7 +106,7 @@ final class ShowCommand extends Command
         ));
         array_walk(
             $phpEnabledExtensions,
-            function (string $version, string $phpExtensionName) use ($composer, $rootPackageRequires, $targetPlatform, $platformRepository, $showAll, $piePackages, &$piePackagesMatched, &$extensionPath): void {
+            function (string $version, string $phpExtensionName) use ($composer, $rootPackageRequires, $targetPlatform, &$platformRepository, $showAll, $piePackages, &$piePackagesMatched, &$extensionPath): void {
                 $pieMatchesForExtension = $piePackages->findByPhpFormattedExtensionName($phpExtensionName);
 
                 if (! count($pieMatchesForExtension)) {
@@ -138,6 +138,7 @@ final class ShowCommand extends Command
                         Assert::stringNotEmpty($packageName);
                         Assert::stringNotEmpty($packageRequirement);
 
+                        $platformRepository     ??= PhpBinaryPathBasedPlatformRepository::forTargetPlatform($targetPlatform, $composer);
                         $latestConstrainedPackage = ($this->resolveDependencyWithComposer)(
                             $composer,
                             $targetPlatform,

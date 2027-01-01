@@ -20,7 +20,10 @@ use Webmozart\Assert\Assert;
 use function get_loaded_extensions;
 use function getenv;
 use function phpversion;
+use function Safe\file_get_contents;
 use function Safe\putenv;
+use function Safe\tempnam;
+use function Safe\unlink;
 use function str_contains;
 use function substr_count;
 use function sys_get_temp_dir;
@@ -54,6 +57,35 @@ final class ShowCommandTest extends TestCase
                 $extension . ':' . (phpversion($extension) === false ? '0' : phpversion($extension)),
                 $outputString,
             );
+        }
+    }
+
+    public function testOnlyShowAllQueriesLoadedExtensionsWhenNoPiePackagesAreInstalled(): void
+    {
+        if (Platform::isWindows()) {
+            self::markTestSkipped('Bash script does not run on Windows.');
+        }
+
+        $argumentsLog                       = tempnam(sys_get_temp_dir(), 'pie_show_arguments_');
+        $originalPhpBinaryEnv               = getenv('PHP_BINARY');
+        $_ENV['PIE_TEST_PHP_ARGUMENTS_LOG'] = $argumentsLog;
+        $_ENV['PIE_TEST_REAL_PHP']          = PHP_BINARY;
+        putenv('PHP_BINARY=' . __DIR__ . '/../../assets/php-recording-arguments.sh');
+
+        try {
+            $this->commandTester->execute([]);
+            $this->commandTester->assertCommandIsSuccessful();
+            self::assertStringContainsString('(none)', $this->commandTester->getDisplay());
+            self::assertStringNotContainsString('get_loaded_extensions', file_get_contents($argumentsLog));
+
+            $this->commandTester->execute(['--all' => true]);
+            $this->commandTester->assertCommandIsSuccessful();
+            self::assertStringContainsString('Core:', $this->commandTester->getDisplay());
+            self::assertSame(1, substr_count(file_get_contents($argumentsLog), 'get_loaded_extensions'));
+        } finally {
+            putenv($originalPhpBinaryEnv === false ? 'PHP_BINARY' : 'PHP_BINARY=' . $originalPhpBinaryEnv);
+            unset($_ENV['PIE_TEST_PHP_ARGUMENTS_LOG'], $_ENV['PIE_TEST_REAL_PHP']);
+            unlink($argumentsLog);
         }
     }
 
