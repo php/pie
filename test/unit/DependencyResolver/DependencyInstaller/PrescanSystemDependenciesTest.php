@@ -438,6 +438,7 @@ final class PrescanSystemDependenciesTest extends TestCase
             'rdkafka with dnf' => ['rdkafka', PackageManager::Dnf, 'pkgconfig(rdkafka)'],
             'rdkafka with microdnf' => ['rdkafka', PackageManager::Microdnf, 'pkgconfig(rdkafka)'],
             'rdkafka with yum' => ['rdkafka', PackageManager::Yum, 'pkgconfig(rdkafka)'],
+            'ortools with brew' => ['ortools', PackageManager::Brew, 'or-tools'],
             'zlib with apt' => ['zlib', PackageManager::Apt, 'zlib1g-dev'],
             'zlib with apk' => ['zlib', PackageManager::Apk, 'zlib-dev'],
             'zlib with dnf' => ['zlib', PackageManager::Dnf, 'pkgconfig(zlib)'],

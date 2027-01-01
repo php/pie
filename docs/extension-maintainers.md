@@ -458,6 +458,7 @@ is NOT working, then please [report a bug](https://github.com/php/pie/issues).
 | lib-uv          | ✅              | apt, apk, dnf    |
 | lib-uuid        | ✅              | apt, apk, dnf    |
 | lib-rdkafka     | ✅              | apt, apk, dnf    |
+| lib-ortools     | ✅              | brew             |
 | lib-zlib        | ✅              | apt, apk, dnf    |
 | lib-memcached   | ✅              | apt, apk, dnf    |
 | lib-imagemagick | ✅              | apt, apk, dnf    |
@@ -465,6 +466,11 @@ is NOT working, then please [report a bug](https://github.com/php/pie/issues).
 | lib-openssl     | ✅              | apt, apk, dnf    |
 | lib-ssh2        | ✅              | apt, apk, dnf    |
 | lib-vips        | ✅              | apt, apk, dnf    |
+
+For `lib-ortools`, PIE checks the CP-SAT header, shared library and CMake version
+file in the OR-Tools C++ installation. For a custom SDK, set `ORTOOLS_ROOT`
+or pass `--with-ortools=PREFIX` if the extension declares that option. The explicit
+option takes precedence. Homebrew can install the `or-tools` formula.
 
 #### Checking the extension will work
 

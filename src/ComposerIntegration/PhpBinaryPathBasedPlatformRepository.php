@@ -12,6 +12,7 @@ use Composer\Semver\VersionParser;
 use Php\Pie\ExtensionName;
 use Php\Pie\ExtensionVersion;
 use Php\Pie\Platform\InstalledPiePackages;
+use Php\Pie\Platform\OrTools;
 use Php\Pie\Platform\PkgConfig;
 use Php\Pie\Platform\TargetPhp\PhpBinaryPath;
 use Php\Pie\Platform\TargetPlatform;
@@ -80,7 +81,7 @@ class PhpBinaryPathBasedPlatformRepository extends PlatformRepository
     private VersionParser $versionParser;
 
     /** @param list<ExtensionName> $extensionsBeingInstalled */
-    public function __construct(PhpBinaryPath $phpBinaryPath, Composer $composer, InstalledPiePackages $installedPiePackages, PkgConfig $pkgConfig, array $extensionsBeingInstalled)
+    public function __construct(PhpBinaryPath $phpBinaryPath, Composer $composer, InstalledPiePackages $installedPiePackages, PkgConfig $pkgConfig, array $extensionsBeingInstalled, string|null $orToolsVersion = null)
     {
         $this->versionParser = new VersionParser();
         $this->packages      = [];
@@ -135,12 +136,16 @@ class PhpBinaryPathBasedPlatformRepository extends PlatformRepository
 
         $this->addLibrariesUsingPkgConfig($pkgConfig);
 
+        if ($orToolsVersion !== null) {
+            $this->addPackage(new CompletePackage('lib-ortools', $this->versionParser->normalize($orToolsVersion), $orToolsVersion));
+        }
+
         parent::__construct();
     }
 
     public static function forTargetPlatform(TargetPlatform $targetPlatform, Composer $composer): self
     {
-        return new self($targetPlatform->phpBinaryPath, $composer, new InstalledPiePackages(), PkgConfig::detect(), []);
+        return new self($targetPlatform->phpBinaryPath, $composer, new InstalledPiePackages(), PkgConfig::detect(), [], OrTools::detect());
     }
 
     private function packageForExtension(string $name, string $prettyVersion): CompletePackageInterface

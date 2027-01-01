@@ -153,6 +153,26 @@ final class PhpBinaryPathBasedPlatformRepositoryTest extends TestCase
         );
     }
 
+    public function testOrToolsVersionIsAvailableToComposer(): void
+    {
+        $installed = $this->createMock(InstalledPiePackages::class);
+        $installed->method('allPiePackages')->willReturn(new PiePackageList([]));
+        $php = $this->createMock(PhpBinaryPath::class);
+        $php->method('version')->willReturn('8.4.0');
+
+        $repository = new PhpBinaryPathBasedPlatformRepository(
+            $php,
+            $this->createMock(Composer::class),
+            $installed,
+            $this->createMock(PkgConfig::class),
+            [],
+            '9.15.6755',
+        );
+
+        self::assertNotNull($repository->findPackage('lib-ortools', '^9.15'));
+        self::assertNull($repository->findPackage('lib-ortools', '^10.0'));
+    }
+
     public function testPlatformRepositoryContainsLibrariesReportedByPkgConfig(): void
     {
         $installedPiePackages = $this->createMock(InstalledPiePackages::class);
